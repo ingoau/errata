@@ -2,6 +2,7 @@
 	import { goto, refreshAll } from '$app/navigation';
 	import { api, declare, messageOf, uploadAll } from '#lib/api.ts';
 	import { kindLabel, kinds, type Kind, type Project } from '#lib/objects.ts';
+	import { sendOnEnter } from '#lib/shortcuts.ts';
 	import FileInput from './FileInput.svelte';
 	import Modal from './Modal.svelte';
 
@@ -63,7 +64,7 @@
 		</fieldset>
 		<label class="field wide">
 			<span>Note</span>
-			<textarea rows="5" required bind:value={body}></textarea>
+			<textarea rows="5" required bind:value={body} onkeydown={sendOnEnter}></textarea>
 		</label>
 		<FileInput bind:files />
 		{#if problem}<p class="error" role="alert">{problem}</p>{/if}

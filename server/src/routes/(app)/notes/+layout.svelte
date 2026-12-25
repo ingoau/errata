@@ -9,6 +9,7 @@
 	import StatusMark from '#lib/components/StatusMark.svelte';
 	import Time from '#lib/components/Time.svelte';
 	import { kindLabel, kinds, statuses, statusLabel } from '#lib/objects.ts';
+	import { shortcuts } from '#lib/shortcuts.ts';
 	import type { LayoutProps } from './$types';
 
 	let { data, children }: LayoutProps = $props();
@@ -17,6 +18,7 @@
 		Boolean(data.filter.project || data.filter.kind || data.filter.search || data.filter.device)
 	);
 	let writing = $state(false);
+	let searchField = $state<HTMLInputElement>();
 	let searchTimer: ReturnType<typeof setTimeout>;
 
 	/** The current address with some filters changed. */
@@ -41,6 +43,14 @@
 		{ value: 'all', label: 'All', count: null }
 	]);
 </script>
+
+<svelte:window
+	onkeydown={shortcuts({
+		n: () => (writing = data.projects.length > 0),
+		'/': () => searchField?.select(),
+		Escape: () => page.params.id !== undefined && goto(withFilter({}, '/notes'))
+	})}
+/>
 
 {#snippet side()}
 	<section aria-label="Notes">
@@ -81,7 +91,7 @@
 				<button
 					class="button icon new"
 					aria-label="New note"
-					title="New note"
+					title="New note (N)"
 					disabled={!data.projects.length}
 					onclick={() => (writing = true)}
 				>
@@ -92,6 +102,7 @@
 				<Search size={16} />
 				<span class="visually-hidden">Search notes and comments</span>
 				<input
+					bind:this={searchField}
 					type="search"
 					placeholder="Search notes and comments"
 					value={data.filter.search ?? ''}
@@ -229,6 +240,7 @@
 	li a {
 		grid-template-columns: 1.25rem minmax(0, 1fr) auto;
 		gap: 0.75rem;
+		scroll-margin-block: 13.5rem 0.5rem; /* Clear of the filters above the list. */
 	}
 
 	.mark {

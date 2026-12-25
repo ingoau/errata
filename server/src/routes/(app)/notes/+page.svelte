@@ -6,7 +6,11 @@
 
 <svelte:head><title>Notes – Errata</title></svelte:head>
 
-{#if data.notes.length}<p class="muted">Choose a note to read it.</p>{/if}
+{#if data.notes.length}
+	<p class="muted">
+		Choose a note to read it, or press <kbd>J</kbd>. Press <kbd>?</kbd> for more shortcuts.
+	</p>
+{/if}
 
 <style>
 	p {

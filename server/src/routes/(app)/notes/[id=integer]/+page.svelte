@@ -18,6 +18,7 @@
 		type Status,
 		type StatusChange
 	} from '#lib/objects.ts';
+	import { sendOnEnter, shortcuts } from '#lib/shortcuts.ts';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
@@ -50,6 +51,7 @@
 	let deleting = $state(false);
 	let commentToDelete = $state<string | null>(null);
 
+	let commentField: HTMLTextAreaElement;
 	let body = $state('');
 	let files = $state<File[]>([]);
 	let sending = $state(false);
@@ -92,6 +94,15 @@
 
 <svelte:head><title>#{note.id} {note.title} – Errata</title></svelte:head>
 
+<svelte:window
+	onkeydown={shortcuts({
+		Enter: () => commentField.focus(),
+		1: () => setStatus('open'),
+		2: () => setStatus('in_progress'),
+		3: () => setStatus('done')
+	})}
+/>
+
 <article>
 	<div class="bar">
 		<a class="button quiet icon back" href={back} aria-label="Back to notes"><ArrowLeft size={20} /></a>
@@ -101,8 +112,8 @@
 			aria-label="Status"
 			bind:value={() => note.status, (status) => status && setStatus(status as Status)}
 		>
-			{#each statuses as status (status)}
-				<ToggleGroup.Item value={status}>
+			{#each statuses as status, index (status)}
+				<ToggleGroup.Item value={status} title="{statusLabel[status]} ({index + 1})">
 					<StatusMark {status} />
 					{statusLabel[status]}
 				</ToggleGroup.Item>
@@ -210,7 +221,14 @@
 		</ol>
 		<form onsubmit={addComment}>
 			<label class="visually-hidden" for="comment">Add a comment</label>
-			<textarea id="comment" rows="3" placeholder="Add a comment" bind:value={body}></textarea>
+			<textarea
+				id="comment"
+				rows="3"
+				placeholder="Add a comment"
+				bind:this={commentField}
+				bind:value={body}
+				onkeydown={sendOnEnter}
+			></textarea>
 			{#if commentProblem}<p class="error" role="alert">{commentProblem}</p>{/if}
 			<div class="row">
 				<button class="button primary" disabled={sending || (!body.trim() && !files.length)}>

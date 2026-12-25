@@ -102,3 +102,53 @@ for (const colorScheme of ['light', 'dark']) {
 		});
 	}
 }
+
+test('getting around with the keyboard', async () => {
+	await owner.setViewportSize({ width: 1280, height: 800 });
+	await owner.goto(`${errata.url}/notes`);
+	const heading = (name) => owner.getByRole('heading', { level: 1, name }).waitFor();
+	const press = (key) => owner.keyboard.press(key);
+	const list = owner.getByRole('region', { name: 'Notes' });
+	await list.getByRole('link', { name: /timer jumps/ }).waitFor();
+
+	await press('j');
+	await heading(/timer jumps/);
+	await press('j');
+	await heading(/notification sounds/);
+	await press('j');
+	await heading(/Photos from the camera/);
+	await press('j'); // Already at the end.
+	await press('k');
+	await heading(/notification sounds/);
+
+	await press('Enter');
+	await owner.keyboard.type('It is just as quiet: jk123');
+	await press('Control+Enter');
+	await owner.locator('main').getByText('It is just as quiet: jk123').last().waitFor();
+	await press('Escape');
+
+	// Done takes it out of the list, and J carries on with the one that was after it.
+	await press('3');
+	await owner.getByText('marked this done').waitFor();
+	await list.getByRole('link', { name: /notification sounds/ }).waitFor({ state: 'detached' });
+	await press('j');
+	await heading(/Photos from the camera/);
+
+	await press('/');
+	await owner.keyboard.type('jumps');
+	await list.getByRole('link', { name: /Photos/ }).waitFor({ state: 'detached' });
+	assert.equal(await owner.getByRole('searchbox').inputValue(), 'jumps');
+	await press('Escape');
+	await press('j');
+	await heading(/timer jumps/);
+	await press('Escape');
+	await owner.getByText('Choose a note to read it').waitFor();
+
+	await press('n');
+	await owner.getByRole('dialog', { name: 'New note' }).waitFor();
+	await press('Escape');
+	await owner.getByRole('dialog').waitFor({ state: 'detached' });
+	await press('?');
+	await owner.getByRole('dialog', { name: 'Keyboard shortcuts' }).waitFor();
+	await screenshot(owner, 'look-shortcuts');
+});
