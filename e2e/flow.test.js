@@ -1,0 +1,149 @@
+import assert from 'node:assert/strict';
+import { after, before, test } from 'node:test';
+import { launch, newPerson, screenshot, startErrata, startExample } from './helpers.js';
+
+const PHONE = { width: 390, height: 844 };
+const DESKTOP = { width: 1280, height: 800 };
+
+let errata, example, browser, owner, code;
+
+before(async () => {
+	[errata, example, browser] = await Promise.all([
+		startErrata(),
+		startExample(),
+		launch(['--auto-accept-this-tab-capture'])
+	]);
+	owner = await newPerson(browser);
+});
+
+after(async () => {
+	await browser?.close();
+	example?.stop();
+	await errata?.stop();
+});
+
+test('the owner claims the server with the link from the logs', async () => {
+	const { page } = owner;
+	const link = errata.log().match(/http\S+\/join\/\S+/)[0];
+	await page.goto(errata.url);
+	await page.getByText('This server has no owner yet').waitFor();
+	await page.goto(link);
+	await page.getByLabel('Your name').fill('Ingo');
+	await screenshot(page, '01-claim');
+	await page.getByRole('button', { name: 'Create passkey' }).click();
+	await page.waitForURL('**/notes');
+	await page.getByText('Set up your first app').waitFor();
+	await screenshot(page, '02-first-run');
+
+	await page.goto(link);
+	await page.getByText('This link does not work').waitFor();
+});
+
+test('they can sign out and back in', async () => {
+	const { page } = owner;
+	await page.goto(errata.url);
+	await page.getByRole('button', { name: 'Your account' }).click();
+	await page.getByRole('menuitem', { name: 'Sign out' }).click();
+	await page.getByRole('button', { name: 'Sign in with a passkey' }).click();
+	await page.waitForURL('**/notes');
+});
+
+test('a project and a device', async () => {
+	const { page } = owner;
+	await page.getByRole('link', { name: 'Create a project' }).click();
+	await page.getByLabel('Project name').fill('Tea timer');
+	await page.getByRole('button', { name: 'Create project' }).click();
+	await page.getByRole('heading', { name: 'Tea timer' }).waitFor();
+	await page.getByRole('button', { name: 'Add device' }).click();
+	await page.getByLabel('Device name').fill('Work laptop');
+	await page.getByRole('dialog').getByRole('button', { name: 'Add device' }).click();
+	await page.getByRole('img', { name: 'Connection QR code' }).waitFor();
+	code = await page.getByLabel('Connection code').textContent();
+	assert.match(code, /^http.*\/connect#ed_/);
+	await screenshot(page, '03-add-device');
+	await page.getByRole('button', { name: 'Done' }).click();
+});
+
+test('a note from the example app', async () => {
+	const { page, problems } = await newPerson(browser);
+	await page.goto(example.url);
+	const original = await page.evaluate(() => console.log.toString());
+	assert.match(original, /native code/, 'nothing is wrapped while it is off');
+
+	await page.getByLabel('Errata').check();
+	await page.getByRole('button', { name: 'Start' }).click();
+	await page.getByRole('button', { name: 'Break something' }).click();
+	await page.keyboard.press('Alt+Shift+KeyF');
+
+	const dialog = page.locator('errata-dialog');
+	await dialog.getByLabel('Connection code').fill('nonsense');
+	await dialog.getByRole('button', { name: 'Connect' }).click();
+	await dialog.getByText('That is not a connection code').waitFor();
+	await screenshot(page, '04-sdk-connect');
+	await dialog.getByLabel('Connection code').fill(code);
+	await dialog.getByRole('button', { name: 'Connect' }).click();
+
+	await dialog.getByText('Goes to Tea timer as Work laptop').waitFor();
+	await dialog
+		.getByRole('textbox', { name: 'Note' })
+		.fill('The timer jumps when I switch tabs\n\nStart it, look at another tab for a minute, come back.');
+	await dialog.locator('input[type=file]').setInputFiles({
+		name: 'steps.txt',
+		mimeType: 'text/plain',
+		buffer: Buffer.from('1. Start\n2. Switch tab\n3. Come back')
+	});
+	await dialog.getByText('Include screenshot').waitFor();
+	await screenshot(page, '05-sdk-form');
+	await dialog.getByRole('button', { name: 'Send note' }).click();
+	await dialog.getByText('Sent').waitFor();
+	await screenshot(page, '06-sdk-sent');
+	await dialog.waitFor({ state: 'detached' });
+	assert.deepEqual(problems.length, 1, `only the error the example throws: ${problems}`);
+	await page.context().close();
+});
+
+test('the note in the dashboard, wide and narrow', async () => {
+	const { page } = owner;
+	await page.goto(`${errata.url}/notes`);
+	await page.getByRole('link', { name: /The timer jumps/ }).click();
+	await page.getByRole('heading', { name: 'The timer jumps when I switch tabs' }).waitFor();
+	for (const text of ['1.4.2', '3f9c2ab', example.url, 'steps.txt', 'secondsLeft']) {
+		await page.locator('main').getByText(text).first().waitFor();
+	}
+	const logs = await page.getByRole('region', { name: 'Log lines' }).innerText();
+	const order = ['Timer started', 'guessing 80°C', 'Uncaught TypeError', 'Brew log'];
+	const positions = order.map((text) => logs.indexOf(text));
+	assert.ok(positions.every((at) => at >= 0), logs);
+	assert.deepEqual(positions, positions.toSorted((a, b) => a - b), 'merged in time order');
+
+	const image = page.getByRole('img', { name: 'Screenshot' });
+	assert.ok(await image.evaluate((img) => img.complete && img.naturalWidth > 600));
+	await screenshot(page, '07-note-desktop');
+
+	await page.setViewportSize(PHONE);
+	await screenshot(page, '08-note-phone');
+	await page.goto(`${errata.url}/notes`);
+	await page.getByRole('link', { name: /The timer jumps/ }).waitFor();
+	await screenshot(page, '09-list-phone');
+	const overflow = await page.evaluate(
+		() => document.documentElement.scrollWidth - document.documentElement.clientWidth
+	);
+	assert.equal(overflow, 0, 'nothing sticks out sideways');
+	await page.setViewportSize(DESKTOP);
+});
+
+test('status and comments in the dashboard', async () => {
+	const { page } = owner;
+	await page.goto(`${errata.url}/notes/1`);
+	await page.getByRole('radio', { name: 'In progress' }).click();
+	await page.getByText('Ingo marked this in progress').waitFor();
+	await page.getByLabel('Add a comment').fill('Probably setInterval being throttled.');
+	await page.locator('form input[type=file]').setInputFiles({
+		name: 'trace.json',
+		mimeType: 'application/json',
+		buffer: Buffer.from('{"throttled":true}')
+	});
+	await page.getByRole('button', { name: 'Comment', exact: true }).click();
+	await page.getByRole('link', { name: 'trace.json' }).waitFor();
+	await screenshot(page, '10-comment');
+});

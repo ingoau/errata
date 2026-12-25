@@ -1,0 +1,13 @@
+{
+	"name": "errata-e2e",
+	"private": true,
+	"type": "module",
+	"scripts": {
+		"test": "node --test --test-timeout=300000"
+	},
+	"devDependencies": {
+		"@modelcontextprotocol/client": "^2.6.0",
+		"oidc-provider": "^9.16.3",
+		"playwright-core": "1.66"
+	}
+}

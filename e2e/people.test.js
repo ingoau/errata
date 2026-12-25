@@ -1,0 +1,213 @@
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import { after, before, test } from 'node:test';
+import {
+	api,
+	call,
+	claim,
+	joinWith,
+	launch,
+	newPerson,
+	screenshot,
+	startErrata
+} from './helpers.js';
+
+let errata, browser, owner, mate, project;
+
+before(async () => {
+	[errata, browser] = await Promise.all([startErrata('max_attachment_mb = 1'), launch()]);
+	owner = (await claim(errata, browser)).page;
+	project = (await api(owner, 'POST', 'projects', { name: 'Tea timer' })).body.project;
+});
+
+after(async () => {
+	await browser?.close();
+	await errata?.stop();
+});
+
+const newNote = (body, extra = {}) => ({ id: randomUUID(), projectId: project.id, body, ...extra });
+
+test('inviting somebody', async () => {
+	await owner.goto(`${errata.url}/people`);
+	await owner.getByRole('button', { name: 'Invite someone' }).click();
+	const link = await owner.getByLabel('Invite link', { exact: true }).last().textContent();
+	await owner.keyboard.press('Escape');
+
+	const person = await newPerson(browser);
+	mate = person.page;
+	await mate.goto(link);
+	await mate.getByLabel('Your name').fill('ingo');
+	await mate.getByRole('button', { name: 'Create passkey' }).click();
+	await mate.getByText('Somebody here already uses that name').waitFor();
+	await joinWith(person, link, 'Sam');
+
+	await owner.reload();
+	await owner.getByText('Sam').waitFor();
+	await screenshot(owner, '30-people');
+	assert.equal((await api(mate, 'POST', 'invites')).status, 403);
+	await mate.goto(`${errata.url}/people`);
+	await mate.getByText('The owner invites and removes people.').waitFor();
+	assert.equal(await mate.getByRole('button', { name: 'Invite someone' }).count(), 0);
+});
+
+test('who can delete what', async () => {
+	const theirs = (await api(owner, 'POST', 'notes', newNote('From the owner'))).body.id;
+	const own = (await api(mate, 'POST', 'notes', newNote('From Sam'))).body.id;
+	const comment = randomUUID();
+	await api(owner, 'POST', `notes/${own}/comments`, { id: comment, body: 'Hm' });
+
+	assert.equal((await api(mate, 'DELETE', `notes/${theirs}`)).status, 403);
+	assert.equal((await api(mate, 'DELETE', `comments/${comment}`)).status, 403);
+	assert.equal((await api(mate, 'DELETE', `projects/${project.id}`)).status, 403);
+	assert.equal((await api(owner, 'DELETE', `comments/${comment}`)).status, 204);
+	assert.equal((await api(owner, 'DELETE', `notes/${own}`)).status, 204, 'the owner may');
+	assert.equal((await api(mate, 'PATCH', `notes/${theirs}`, { status: 'done' })).status, 204);
+	assert.equal((await api(mate, 'POST', 'projects', { name: 'Sam’s app' })).status, 201);
+});
+
+test('API tokens stay within their scope', async () => {
+	const other = (await api(mate, 'POST', 'projects', { name: 'Other' })).body.project;
+	const make = async (options) =>
+		(await api(mate, 'POST', 'tokens', { name: 'x', projects: null, canWrite: false, ...options }))
+			.body.token;
+	const reader = await make({});
+	const writer = await make({ canWrite: true, projects: [other.id] });
+
+	assert.equal((await call(errata, reader, 'GET', 'notes')).status, 200);
+	assert.equal((await call(errata, reader, 'POST', 'notes', newNote('no'))).status, 403);
+	assert.equal((await call(errata, writer, 'POST', 'notes', newNote('no'))).status, 404);
+	assert.equal(
+		(await call(errata, writer, 'POST', 'notes', newNote('yes', { projectId: other.id }))).status,
+		201
+	);
+	const { notes } = (await call(errata, writer, 'GET', 'notes')).body;
+	assert.deepEqual(
+		notes.map((note) => note.title),
+		['yes']
+	);
+	assert.deepEqual(
+		(await call(errata, writer, 'GET', 'projects')).body.projects.map((project) => project.name),
+		['Other']
+	);
+	for (const [method, path] of [
+		['POST', 'tokens'],
+		['POST', 'invites'],
+		['DELETE', `projects/${other.id}`]
+	]) {
+		assert.equal((await call(errata, writer, method, path, {})).status, 403, path);
+	}
+	assert.equal((await call(errata, null, 'GET', 'notes')).status, 401);
+	assert.equal((await call(errata, 'eu_wrong', 'GET', 'notes')).status, 401);
+});
+
+test('device tokens can only submit, and only once per note', async () => {
+	const { device, code } = (
+		await api(mate, 'POST', `projects/${project.id}/devices`, { name: 'Pixel 8' })
+	).body;
+	const token = code.split('#')[1];
+	assert.equal((await call(errata, token, 'GET', 'me')).body.project, 'Tea timer');
+	assert.equal((await call(errata, token, 'GET', 'notes')).status, 403);
+
+	const file = { id: randomUUID(), name: 'clip.mp4', type: 'video/mp4', size: 10 };
+	const note = newNote('From a phone', { projectId: undefined, attachments: [file] });
+	const first = await call(errata, token, 'POST', 'notes', note);
+	const again = await call(errata, token, 'POST', 'notes', note);
+	assert.equal(first.body.id, again.body.id);
+	assert.equal((await call(errata, token, 'PATCH', `notes/${first.body.id}`, {})).status, 403);
+
+	const put = (body) =>
+		fetch(`${errata.url}/api/v1/attachments/${file.id}`, {
+			method: 'PUT',
+			headers: {
+				authorization: `Bearer ${token}`,
+				'content-type': 'application/octet-stream',
+				origin: 'https://some.app'
+			},
+			body
+		});
+	assert.equal((await put('short')).status, 400, 'a cut-off upload is not accepted');
+	const pending = (await api(owner, 'GET', `notes/${first.body.id}`)).body.note;
+	assert.equal(pending.attachments[0].uploaded, false);
+	const uploaded = await put('0123456789');
+	assert.equal(uploaded.status, 204);
+	assert.equal(uploaded.headers.get('access-control-allow-origin'), '*');
+	const part = await owner.evaluate(async (id) => {
+		const response = await fetch(`/api/v1/attachments/${id}`, { headers: { range: 'bytes=2-4' } });
+		return [response.status, response.headers.get('content-range'), await response.text()];
+	}, file.id);
+	assert.deepEqual(part, [206, 'bytes 2-4/10', '234']);
+
+	const huge = { id: randomUUID(), name: 'huge.bin', size: 2 * 1024 * 1024 };
+	const tooBig = newNote('Too big', { projectId: undefined, attachments: [huge] });
+	assert.equal((await call(errata, token, 'POST', 'notes', tooBig)).status, 413);
+
+	assert.equal((await api(owner, 'DELETE', `devices/${device.id}`)).status, 403);
+	assert.equal((await api(mate, 'DELETE', `devices/${device.id}`)).status, 204);
+	assert.equal((await call(errata, token, 'POST', 'notes', newNote('late'))).status, 401);
+});
+
+test('other sites cannot act with the session cookie', async () => {
+	const cookies = await owner.context().cookies(errata.url);
+	const cookie = cookies.map(({ name, value }) => `${name}=${value}`).join('; ');
+	const request = (origin, method = 'POST') =>
+		fetch(`${errata.url}/api/v1/projects`, {
+			method,
+			headers: { cookie, 'content-type': 'application/json', ...(origin && { origin }) },
+			body: method === 'POST' ? '{"name":"Forged"}' : undefined
+		});
+	assert.equal((await request('https://evil.example')).status, 401);
+	assert.equal((await request('null')).status, 401);
+	assert.equal((await request(errata.url)).status, 201);
+	const form = await fetch(`${errata.url}/api/v1/projects`, {
+		method: 'POST',
+		headers: { cookie, origin: 'https://evil.example', 'content-type': 'text/plain' },
+		body: '{"name":"Forged"}'
+	});
+	assert.equal(form.status, 403);
+});
+
+test('removing somebody ends all of their access at once', async () => {
+	const token = (
+		await api(mate, 'POST', 'tokens', { name: 'script', projects: null, canWrite: false })
+	).body.token;
+	const { code } = (await api(mate, 'POST', `projects/${project.id}/devices`, { name: 'Phone' }))
+		.body;
+	const id = (await api(mate, 'POST', 'notes', newNote('Sam was here'))).body.id;
+
+	await owner.goto(`${errata.url}/people`);
+	await owner.getByRole('button', { name: 'Actions for Sam' }).click();
+	await owner.getByRole('menuitem', { name: 'Remove' }).click();
+	await owner.getByRole('button', { name: 'Remove Sam' }).click();
+	await owner.getByText('Sam', { exact: true }).waitFor({ state: 'detached' });
+
+	assert.equal((await call(errata, token, 'GET', 'notes')).status, 401);
+	assert.equal((await call(errata, code.split('#')[1], 'GET', 'me')).status, 401);
+	await mate.goto(errata.url);
+	await mate.waitForURL('**/login**');
+	await mate.getByRole('button', { name: 'Sign in with a passkey' }).click();
+	await mate.getByRole('alert').waitFor();
+	assert.equal((await api(owner, 'GET', `notes/${id}`)).body.note.author, 'Sam');
+});
+
+test('handing over ownership, and recovering a lost passkey', async () => {
+	const { url } = (await api(owner, 'POST', 'invites')).body;
+	const alex = await newPerson(browser);
+	await joinWith(alex, url, 'Alex');
+	await owner.goto(`${errata.url}/people`);
+	await owner.getByRole('button', { name: 'Actions for Alex' }).click();
+	await owner.getByRole('menuitem', { name: 'Make owner' }).click();
+	await owner.getByRole('button', { name: 'Make owner' }).click();
+	await owner.getByText('The owner invites and removes people.').waitFor();
+	assert.equal((await api(owner, 'POST', 'invites')).status, 403);
+	assert.equal((await api(alex.page, 'POST', 'invites')).status, 201);
+
+	const output = await errata.cli('owner-link');
+	assert.match(output, /add a new passkey for Alex/);
+	const laptop = await newPerson(browser);
+	const link = output.match(/http\S+/)[0];
+	await joinWith(laptop, link);
+	await laptop.page.goto(`${errata.url}/people`);
+	await laptop.page.getByRole('button', { name: 'Invite someone' }).waitFor();
+	await laptop.page.goto(link);
+	await laptop.page.getByText('This link does not work').waitFor();
+});
