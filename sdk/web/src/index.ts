@@ -51,7 +51,12 @@ export async function open(options: OpenOptions = {}): Promise<void> {
 		const screen = requestScreen();
 		start();
 		const logs = [
-			...(options.logs ?? []).map((line) => ({ ...line, source: 'app' as const })),
+			...(options.logs ?? []).map(({ time, level, message }) => ({
+				time: Number(time) || Date.now(),
+				level: String(level),
+				message: String(message),
+				source: 'app' as const
+			})),
 			...capturedLines()
 		];
 		const createdAt = Date.now();

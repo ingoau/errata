@@ -20,8 +20,11 @@ import { newId, serverSecret } from './secrets.ts';
 export const declaration = z.object({
 	id: z.uuid().transform((id) => id.toLowerCase()),
 	kind: z.enum(['screenshot', 'file']).default('file'),
-	name: z.string().trim().min(1).max(255),
-	type: z.string().max(255).default('application/octet-stream'),
+	name: z.string().transform((name) => name.trim().slice(-255) || 'file'),
+	type: z
+		.string()
+		.default('')
+		.transform((type) => (type.length > 255 ? '' : type) || 'application/octet-stream'),
 	size: z.int().nonnegative()
 });
 export type Declaration = z.output<typeof declaration>;

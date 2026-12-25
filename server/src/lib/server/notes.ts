@@ -34,10 +34,13 @@ const level = z.preprocess((value) => {
 	return name;
 }, z.enum(levels).catch('info'));
 
+/** Text from an app, cut to size. Refusing it would leave the note stuck on somebody's device. */
+const cut = (max: number) => z.string().transform((text) => text.slice(0, max));
+
 const logLine = z.object({
 	time: z.number(),
 	level,
-	message: z.string().transform((message) => message.slice(0, 20_000)),
+	message: cut(20_000),
 	source: z.enum(['sdk', 'app']).default('app')
 });
 
@@ -51,21 +54,24 @@ export const newNote = z.object({
 	createdAt: z.number().optional(),
 	context: z
 		.object({
-			appVersion: z.string().max(500).optional(),
-			commit: z.string().max(500).optional(),
-			screen: z.string().max(4000).optional(),
-			device: z.record(z.string().max(200), z.string().max(4000)).optional()
+			appVersion: cut(500).optional(),
+			commit: cut(500).optional(),
+			screen: cut(4000).optional(),
+			device: z.record(z.string().max(200), cut(4000)).optional()
 		})
 		.default({}),
 	data: z.json().optional(),
-	logs: z.array(logLine).max(20_000).default([]),
-	attachments: z.array(declaration).max(50).default([])
+	logs: z
+		.array(logLine)
+		.transform((lines) => lines.slice(-20_000))
+		.default([]),
+	attachments: z.array(declaration).default([])
 });
 
 export const newComment = z.object({
 	id: z.uuid().transform((id) => id.toLowerCase()),
 	body: z.string().trim().max(100_000).default(''),
-	attachments: z.array(declaration).max(50).default([])
+	attachments: z.array(declaration).default([])
 });
 
 export const noteFilter = z.object({

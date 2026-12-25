@@ -228,6 +228,7 @@
 				required
 				autofocus
 				rows="4"
+				maxlength="100000"
 				aria-label="Note"
 				placeholder="What is wrong, or what would be better?"
 				bind:value={body}

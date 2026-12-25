@@ -1,0 +1,12 @@
+services:
+  errata:
+    build: .
+    restart: unless-stopped
+    ports:
+      - "${ERRATA_PORT:-3000}:3000"
+    volumes:
+      - ./errata.toml:/errata.toml:ro
+      - data:/data
+
+volumes:
+  data:
