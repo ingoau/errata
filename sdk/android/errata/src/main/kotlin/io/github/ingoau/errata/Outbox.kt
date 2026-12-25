@@ -10,8 +10,10 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.io.IOException
+import java.net.ConnectException
 import java.net.HttpURLConnection
 import java.net.URL
+import java.net.UnknownHostException
 import java.util.UUID
 import java.util.concurrent.Executors
 
@@ -20,6 +22,9 @@ internal class SendException(message: String, val status: Int) : Exception(messa
     /** The server no longer accepts this device's code. */
     val disconnected get() = status == 401 || status == 403
 }
+
+/** What the list of pending notes shows of a note. */
+internal class PendingNote(val id: String, val title: String, val createdAt: Long, val files: Int)
 
 /** Notes waiting on this device until the server has all of them, each in a folder of its own. */
 internal object Outbox {
@@ -38,6 +43,17 @@ internal object Outbox {
     fun count(context: Context) = items(context).size
 
     fun contains(context: Context, id: String) = File(dir(context), id).exists()
+
+    fun pending(context: Context) = items(context).mapNotNull { dir ->
+        runCatching {
+            val item = JSONObject(File(dir, NOTE).readText())
+            val note = item.getJSONObject("note")
+            val title = note.getString("body").trim().lineSequence().first()
+            PendingNote(dir.name, title, note.getLong("createdAt"), item.getJSONArray("files").length())
+        }.getOrNull() // It was sent just now.
+    }.sortedBy { it.createdAt }
+
+    fun delete(context: Context, id: String) = File(dir(context), id).deleteRecursively()
 
     fun attachment(path: String, kind: String, name: String, type: String): JSONObject =
         JSONObject().put("path", path).put("kind", kind).put("name", name).put("type", type)
@@ -147,7 +163,10 @@ internal object Outbox {
             }.getOrDefault("The server answered $status")
             throw SendException(message, status)
         } catch (error: IOException) {
-            throw SendException("Could not reach ${connection.host} (${error.message})", 0)
+            // Being offline explains itself. A rejected certificate or blocked plain HTTP does not.
+            val offline = error is ConnectException || error is UnknownHostException
+            val reason = if (offline) "" else " (${error.message})"
+            throw SendException("Could not reach ${connection.host}$reason", 0)
         } finally {
             http.disconnect()
         }

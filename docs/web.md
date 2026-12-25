@@ -18,6 +18,8 @@ Package managers block parts of that by default. If yours refuses:
 
 The package is called `errata-sdk`. The commit is pinned in your lockfile. Run the install command again to update.
 
+While the repository is private, every machine that installs the app needs access to it, including CI and hosting. npm writes an SSH address into the lockfile, so give those a deploy key.
+
 ## 2. Add it to the app
 
 Create `src/errata.js`. This loads nothing at all while Errata is off.
@@ -119,4 +121,4 @@ Add these to what you already have. No script is ever loaded from the Errata ser
 
 What it does while on: keeps the last 1000 console lines, uncaught errors and unhandled rejections in memory, as text. While off, it wraps nothing.
 
-A note is saved in the browser before it is sent. If sending fails it is tried again later, also after a reload, for as long as Errata stays on.
+A note is saved in the browser before it is sent. If sending fails it is tried again later, also after a reload, for as long as Errata stays on. Until then the form says how many notes are pending, and lists them.

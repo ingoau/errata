@@ -8,6 +8,7 @@
         <!-- In a task of its own, so that there is only ever one form, however it was opened. -->
         <activity
             android:name=".NoteActivity"
+            android:autoRemoveFromRecents="true"
             android:configChanges="density|keyboard|keyboardHidden|orientation|screenLayout|screenSize|smallestScreenSize"
             android:exported="false"
             android:label="@string/errata_title"

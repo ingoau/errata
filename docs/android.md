@@ -102,6 +102,6 @@ While Errata is on, the app is also in Android's share sheet. Share a screen rec
 
 - The screenshot shows the app's own windows. From Android 14 on that includes dialogs and bottom sheets.
 - Logs are the app's own last 1000 Logcat lines, read when you open the form. That includes lines from before a crash.
-- A note is saved on the device before it is sent. If sending fails, Android tries again when there is a network. After a restart of the device, that continues once the app is opened.
+- A note is saved on the device before it is sent. If sending fails, Android tries again when there is a network. After a restart of the device, that continues once the app is opened. Until then the form says how many notes are pending, and lists them.
 - The server should use HTTPS. Android blocks plain HTTP unless the app sets `android:usesCleartextTraffic="true"`.
-- It adds the `INTERNET` and `ACCESS_NETWORK_STATE` permissions, and Google's code scanner, which needs no camera permission. On devices without Google Play services, paste the code instead.
+- It adds the `INTERNET` and `ACCESS_NETWORK_STATE` permissions, and Google's code scanner, which needs no camera permission. Google Play services downloads the scanner the first time, which can take a minute. Without Play services, paste the code instead.

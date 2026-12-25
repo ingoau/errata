@@ -1,5 +1,6 @@
 package io.github.ingoau.errata
 
+import android.annotation.TargetApi
 import android.app.Activity
 import android.content.ClipData
 import android.content.Intent
@@ -9,8 +10,11 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.text.Editable
+import android.text.InputFilter
 import android.text.InputType
+import android.text.TextUtils
 import android.text.TextWatcher
+import android.text.format.DateUtils
 import android.text.format.Formatter
 import android.view.Gravity
 import android.view.View
@@ -18,18 +22,23 @@ import android.view.WindowInsets
 import android.view.inputmethod.EditorInfo
 import android.widget.EditText
 import android.widget.FrameLayout
-import android.widget.ImageButton
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.ScrollView
+import android.widget.Space
+import android.window.OnBackInvokedCallback
+import android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT
+import com.google.android.gms.common.moduleinstall.ModuleInstall
+import com.google.android.gms.common.moduleinstall.ModuleInstallRequest
+import com.google.mlkit.common.MlKitException
 import com.google.mlkit.vision.barcode.common.Barcode
 import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions
 import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
 
 /** The note form, and the page that connects this device. Everything written is kept in [Draft]. */
 internal class NoteActivity : Activity() {
-    private enum class Page { LOADING, CONNECT, WRITE, SENDING, SENT, SAVED }
+    private enum class Page { LOADING, CONNECT, WRITE, PENDING, SENDING, SENT, SAVED }
 
     private val settings by lazy { Settings.of(this) }
     private val draft by lazy { Draft(applicationContext) }
@@ -37,6 +46,9 @@ internal class NoteActivity : Activity() {
 
     private var page = Page.LOADING
     private var problem = ""
+
+    /** The server no longer takes this device's code, so waiting will not help. */
+    private var disconnected = false
 
     // The note, as far as the page shows it.
     private var kind = "bug"
@@ -50,12 +62,30 @@ internal class NoteActivity : Activity() {
     /** How many files are being copied right now. */
     private var copying = 0
 
+    private var code = ""
+    private var connecting = false
+
+    /** Notes from before that still have to be sent. */
+    private var pending = emptyList<PendingNote>()
+    private var sendingPending = false
+
+    /** The pending note that is deleted if its button is pressed once more. */
+    private var deleting: String? = null
+
     /** This note's place in the outbox, once it is there. Connecting again then sends it. */
     private var saved: String? = null
 
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
-        frame = FrameLayout(this)
+        frame = object : FrameLayout(this) {
+            /** Keeps lines readable on tablets and in landscape. */
+            override fun onMeasure(width: Int, height: Int) {
+                val room = MeasureSpec.getSize(width) - paddingLeft - paddingRight
+                val side = maxOf(0, (room - dp(600)) / 2)
+                (getChildAt(0)?.layoutParams as? LayoutParams)?.setMargins(side, 0, side, 0)
+                super.onMeasure(width, height)
+            }
+        }
         frame.setOnApplyWindowInsetsListener { view, insets ->
             if (Build.VERSION.SDK_INT >= 30) {
                 val space = insets.getInsets(
@@ -79,7 +109,7 @@ internal class NoteActivity : Activity() {
             val id = saved
             if (id == null) load()
             else if (Outbox.contains(this, id)) deliver()
-            else finishAndRemoveTask()
+            else finish()
         }
     }
 
@@ -95,9 +125,9 @@ internal class NoteActivity : Activity() {
         start(intent, fresh = saved != null)
     }
 
-    override fun onDestroy() {
-        if (isFinishing && saved == null) Errata.disk.execute { draft.leave() }
-        super.onDestroy()
+    override fun finish() {
+        if (saved == null) Errata.disk.execute { draft.leave() }
+        super.finish()
     }
 
     /** @param fresh Whether something shared to Errata begins a note instead of joining this one. */
@@ -137,13 +167,15 @@ internal class NoteActivity : Activity() {
         val kindNow = draft.kind
         val bodyNow = draft.body
         val filesNow = draft.files
+        val pendingNow = Outbox.pending(this)
         runOnUiThread {
-            if (capture == null) return@runOnUiThread finishAndRemoveTask()
+            if (capture == null) return@runOnUiThread finish()
             logLines = lines
             screenshot = picture
             kind = kindNow
             body = bodyNow
             files = filesNow
+            pending = pendingNow
             show(if (settings.connection == null) Page.CONNECT else Page.WRITE)
             checkConnection()
         }
@@ -166,7 +198,7 @@ internal class NoteActivity : Activity() {
                     if (page != Page.WRITE) return@runOnUiThread
                     problem = "This device was disconnected from Errata. You can still write your " +
                         "note, then connect again."
-                    show(Page.WRITE)
+                    update()
                 }
             }
         }
@@ -179,15 +211,48 @@ internal class NoteActivity : Activity() {
             Page.LOADING -> View(this)
             Page.CONNECT -> connectPage()
             Page.WRITE -> writePage()
+            Page.PENDING -> pendingPage()
             else -> resultPage()
         }
         frame.removeAllViews()
-        val width = minOf(resources.displayMetrics.widthPixels, dp(600))
-        frame.addView(content, FrameLayout.LayoutParams(width, -1, Gravity.CENTER_HORIZONTAL))
+        frame.addView(content)
+        update()
         frame.requestApplyInsets()
+        if (Build.VERSION.SDK_INT >= 33) {
+            onBackInvokedDispatcher.unregisterOnBackInvokedCallback(onBack)
+            if (canGoBack()) {
+                onBackInvokedDispatcher.registerOnBackInvokedCallback(PRIORITY_DEFAULT, onBack)
+            }
+        }
     }
 
-    private fun page(title: String, content: LinearLayout.() -> Unit, footer: LinearLayout.() -> Unit) =
+    @get:TargetApi(33)
+    private val onBack by lazy { OnBackInvokedCallback(::back) }
+
+    @Deprecated("Only used before Android 13")
+    override fun onBackPressed() {
+        @Suppress("DEPRECATION")
+        if (canGoBack()) back() else super.onBackPressed()
+    }
+
+    /** Whether this page was opened from the form, and closing it should not close the form. */
+    private fun canGoBack() = page == Page.PENDING ||
+        page == Page.CONNECT && settings.connection != null && saved == null
+
+    private fun back() {
+        problem = ""
+        show(Page.WRITE)
+    }
+
+    /** Brings the parts that change up to date, without disturbing what is being typed. */
+    private var update: () -> Unit = {}
+
+    private fun page(
+        title: String,
+        content: LinearLayout.() -> Unit,
+        action: View? = null,
+        footer: (LinearLayout.() -> Unit)? = null,
+    ) =
         column(0) {
             val header = row(8) {
                 setPadding(dp(20), dp(6), dp(8), dp(6))
@@ -195,13 +260,8 @@ internal class NoteActivity : Activity() {
                     typeface = medium
                     if (Build.VERSION.SDK_INT >= 28) isAccessibilityHeading = true
                 }, weight = 1f)
-                val close = ImageButton(context).apply {
-                    setImageResource(R.drawable.errata_close)
-                    contentDescription = "Close"
-                    background = null
-                    setOnClickListener { finishAndRemoveTask() }
-                }
-                addView(close, dp(48), dp(48))
+                if (action != null) add(action, wide = false)
+                addView(iconButton(R.drawable.errata_close, "Close") { finish() }, dp(48), dp(48))
             }
             add(header)
             val scroll = ScrollView(context).apply {
@@ -212,68 +272,97 @@ internal class NoteActivity : Activity() {
                 })
             }
             add(scroll, weight = 1f)
-            add(column(4) {
+            if (footer != null) add(column(4) {
                 setPadding(dp(20), dp(8), dp(20), dp(12))
                 footer()
             })
         }
 
     private fun connectPage(): View {
-        val code = field("https://…/connect#ed_…")
-        val connect = { connect(code.text.toString()) }
+        fetchScanner()
+        val message = problem("")
+        val connect = button("Connect") { connect(code) }
+        update = {
+            message.showText(problem)
+            connect.isEnabled = !connecting
+            connect.text = if (connecting) "Connecting…" else "Connect"
+        }
         return page("Connect to Errata", {
             add(text("In Errata, open this app’s project and add a device. Then scan the QR code it shows."))
             add(button("Scan QR code", primary = true, onClick = ::scan))
-            add(quiet("Or paste the connection code"))
-            add(code.apply {
+            val label = quiet("Or paste the connection code")
+            add(label)
+            add(field("https://…/connect#ed_…").apply {
+                id = View.generateViewId()
+                label.labelFor = id
                 inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
                 imeOptions = EditorInfo.IME_ACTION_GO
-                contentDescription = "Connection code"
-                setOnEditorActionListener { _, _, _ -> connect(); true }
+                setText(code)
+                addTextChangedListener(onChange { code = it })
+                setOnEditorActionListener { _, _, _ -> connect(code); true }
             })
-            if (problem.isNotEmpty()) add(problem(problem))
-            val waiting = Outbox.count(context)
-            if (waiting > 0) {
-                val notes = if (waiting == 1) "A note is" else "$waiting notes are"
-                add(quiet("$notes waiting here and will be sent once you connect."))
-            }
-        }) {
+            add(message)
             add(row(12) {
                 gravity = Gravity.END
-                if (settings.connection != null && saved == null) {
-                    add(button("Cancel") { problem = ""; show(Page.WRITE) })
+                if (canGoBack()) {
+                    add(button("Cancel", onClick = ::back), wide = false)
                 }
-                add(button("Connect") { connect() })
+                add(connect, wide = false)
             })
-        }
+            if (pending.isNotEmpty()) {
+                val notes = if (pending.size == 1) "A note is" else "${pending.size} notes are"
+                add(quiet("$notes waiting here and will be sent once you connect."))
+            }
+        })
     }
 
-    private fun scan() {
+    private val scanner by lazy {
         val options = GmsBarcodeScannerOptions.Builder()
             .setBarcodeFormats(Barcode.FORMAT_QR_CODE)
             .enableAutoZoom()
             .build()
-        GmsBarcodeScanning.getClient(this, options).startScan()
+        GmsBarcodeScanning.getClient(this, options)
+    }
+
+    /** Google Play services downloads its scanner when an app first asks for it. */
+    private fun fetchScanner() {
+        ModuleInstall.getClient(this)
+            .installModules(ModuleInstallRequest.newBuilder().addApi(scanner).build())
+    }
+
+    private fun scan() {
+        scanner.startScan()
             .addOnSuccessListener { connect(it.rawValue.orEmpty()) }
             .addOnFailureListener {
-                problem = "The scanner did not open (${it.message}). Paste the code instead."
-                show(Page.CONNECT)
+                val code = (it as? MlKitException)?.errorCode
+                problem = if (code == MlKitException.CODE_SCANNER_UNAVAILABLE) {
+                    "Google Play services is still downloading its scanner. Try again in a " +
+                        "minute, or paste the code instead."
+                } else {
+                    "The scanner did not open. Paste the code instead. (${it.message})"
+                }
+                update()
             }
     }
 
     private fun connect(code: String) {
+        if (connecting) return
         val connection = Connection.parse(code)
         if (connection == null) {
             problem = "That is not a connection code. It looks like https://…/connect#ed_…"
-            return show(Page.CONNECT)
+            return update()
         }
+        problem = ""
+        connecting = true
+        update()
         Outbox.network.execute {
             val result = runCatching { settings.connect(connection, Outbox.lookUp(connection)) }
             runOnUiThread {
+                connecting = false
                 problem = result.exceptionOrNull()?.message.orEmpty()
-                if (problem.isNotEmpty()) {
-                    show(Page.CONNECT)
-                } else if (saved != null) {
+                if (problem.isNotEmpty() || page != Page.CONNECT) return@runOnUiThread update()
+                this.code = ""
+                if (saved != null) {
                     deliver()
                 } else {
                     show(Page.WRITE)
@@ -285,13 +374,33 @@ internal class NoteActivity : Activity() {
 
     private fun writePage(): View {
         val kinds = listOf("bug" to "Bug", "idea" to "Idea", "other" to "Other")
+        val message = problem("")
+        val attached = column(0) {}
+        val send = button("Send note", primary = true, onClick = ::submit)
+        val waiting = link("${pending.size} pending", "Pending notes: ${pending.size}") {
+            problem = ""
+            deleting = null
+            show(Page.PENDING)
+            changePending {} // Some may have been sent in the meantime.
+        }
+        update = {
+            waiting.visibility = if (pending.isEmpty()) View.GONE else View.VISIBLE
+            message.showText(problem)
+            attached.removeAllViews()
+            for (file in files) attached.add(fileRow(file))
+            if (copying > 0) {
+                attached.add(quiet("Copying ${if (copying == 1) "a file" else "$copying files"}…"))
+            }
+            attached.visibility = if (attached.childCount > 0) View.VISIBLE else View.GONE
+            send.isEnabled = copying == 0
+            send.alpha = if (send.isEnabled) 1f else 0.5f
+        }
         return page("New note", {
             add(segments(kinds, kind) { kind = it; save() }.apply { contentDescription = "Kind" })
             add(field("What is wrong, or what would be better?").apply {
-                contentDescription = "Note"
                 inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or
                     InputType.TYPE_TEXT_FLAG_CAP_SENTENCES or InputType.TYPE_TEXT_FLAG_AUTO_CORRECT
-                filters = arrayOf(android.text.InputFilter.LengthFilter(100_000))
+                filters = arrayOf(InputFilter.LengthFilter(100_000))
                 gravity = Gravity.TOP
                 minLines = 5
                 setText(body)
@@ -299,7 +408,7 @@ internal class NoteActivity : Activity() {
                 addTextChangedListener(onChange { body = it; save() })
                 if (body.isEmpty()) requestFocus()
             })
-            if (problem.isNotEmpty()) add(problem(problem))
+            add(message)
             screenshot?.let { picture ->
                 val image = ImageView(context).apply {
                     setImageBitmap(picture)
@@ -312,33 +421,19 @@ internal class NoteActivity : Activity() {
                 add(check("Include screenshot", withScreenshot) {
                     withScreenshot = it
                     image.alpha = if (it) 1f else 0.25f
-                }, wide = false)
+                }, wide = false).outdent(start = 7)
                 add(image, wide = false)
             }
             if (logLines > 0) {
                 val label = "Include $logLines log ${if (logLines == 1) "line" else "lines"}"
-                add(check(label, withLogs) { withLogs = it }, wide = false)
+                add(check(label, withLogs) { withLogs = it }, wide = false).outdent(start = 7)
             }
-            for (file in files) add(row(8) {
-                val size = Formatter.formatShortFileSize(context, file.size)
-                add(text("${file.name}, $size").apply {
-                    maxLines = 2
-                    ellipsize = android.text.TextUtils.TruncateAt.MIDDLE
-                }, weight = 1f)
-                add(link("Remove", "Remove ${file.name}") {
-                    Errata.disk.execute { draft.removeFile(file.id) }
-                    load()
-                })
-            })
-            if (copying > 0) add(quiet("Copying ${if (copying == 1) "a file" else "$copying files"}…"))
-        }) {
+            add(attached)
+        }, waiting) {
             add(row(12) {
                 add(button("Attach files", onClick = ::pickFiles))
-                add(View(context), weight = 1f)
-                add(button("Send note", primary = true, onClick = ::submit).apply {
-                    isEnabled = copying == 0
-                    alpha = if (isEnabled) 1f else 0.5f
-                })
+                add(Space(context), weight = 1f)
+                add(send)
             })
             add(row(4) {
                 val target = settings.target
@@ -347,7 +442,103 @@ internal class NoteActivity : Activity() {
                     else "Goes to ${target.project} as ${target.device}."
                 ), weight = 1f)
                 add(link("Change", "Change the connection") { problem = ""; show(Page.CONNECT) })
+                    .outdent(end = 8)
             })
+        }
+    }
+
+    private fun fileRow(file: DraftFile) = row(8) {
+        val size = Formatter.formatShortFileSize(context, file.size)
+        add(text("${file.name}, $size").apply {
+            maxLines = 2
+            ellipsize = TextUtils.TruncateAt.MIDDLE
+        }, weight = 1f)
+        add(link("Remove", "Remove ${file.name}") {
+            Errata.disk.execute {
+                draft.removeFile(file.id)
+                showFiles()
+            }
+        }).outdent(end = 8)
+    }
+
+    /** Call this on the disk thread, once the draft's files have changed. */
+    private fun showFiles() {
+        val filesNow = draft.files
+        runOnUiThread {
+            files = filesNow
+            update()
+        }
+    }
+
+    private fun pendingPage(): View {
+        val intro = text("")
+        val message = problem("")
+        val list = column(8) {}
+        val send = button("Send now", primary = true) {
+            problem = ""
+            sendingPending = true
+            update()
+            changePending { Outbox.flush(applicationContext) }
+        }
+        update = {
+            intro.text =
+                if (pending.isEmpty()) "Nothing is waiting to be sent."
+                else "These are saved on this device and will be sent as soon as that works."
+            message.showText(problem)
+            list.removeAllViews()
+            for (note in pending) list.add(pendingRow(note))
+            send.visibility = if (pending.isEmpty()) View.GONE else View.VISIBLE
+            send.isEnabled = !sendingPending
+            send.text = if (sendingPending) "Sending…" else "Send now"
+        }
+        return page("Pending notes", {
+            add(intro)
+            add(list)
+            add(message)
+        }) {
+            add(row(12) {
+                add(button("Back", onClick = ::back))
+                add(Space(context), weight = 1f)
+                add(send)
+            })
+        }
+    }
+
+    private fun pendingRow(note: PendingNote) = row(8) {
+        add(column(0) {
+            add(text(note.title).apply {
+                maxLines = 2
+                ellipsize = TextUtils.TruncateAt.END
+            })
+            val time = DateUtils.formatDateTime(
+                context, note.createdAt,
+                DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_TIME or DateUtils.FORMAT_ABBREV_ALL,
+            )
+            val files = when (note.files) {
+                0 -> ""
+                1 -> ", 1 attachment"
+                else -> ", ${note.files} attachments"
+            }
+            add(quiet(time + files))
+        }, weight = 1f)
+        val sure = deleting == note.id
+        add(link(if (sure) "Delete for good" else "Delete", if (sure) "Delete for good" else "Delete ${note.title}") {
+            deleting = note.id
+            if (sure) changePending { Outbox.delete(applicationContext, note.id) } else update()
+        }.apply {
+            if (sure) setTextColor(getColor(R.color.errata_red))
+        }).outdent(end = 8)
+    }
+
+    /** Waits its turn, so that a note is never deleted halfway through being sent. */
+    private fun changePending(change: () -> Unit) = Outbox.network.execute {
+        val result = runCatching(change)
+        val pendingNow = Outbox.pending(applicationContext)
+        runOnUiThread {
+            pending = pendingNow
+            sendingPending = false
+            if (page == Page.PENDING) problem = result.exceptionOrNull()?.message.orEmpty()
+            update()
         }
     }
 
@@ -378,7 +569,7 @@ internal class NoteActivity : Activity() {
         if (uris.isEmpty()) return
         copying += uris.size
         problem = ""
-        if (page == Page.WRITE) show(Page.WRITE)
+        update()
         val limit = settings.target?.maxAttachmentBytes ?: Long.MAX_VALUE
         for (uri in uris) Errata.disk.execute {
             val result = runCatching { draft.addFile(uri, limit) }
@@ -386,14 +577,14 @@ internal class NoteActivity : Activity() {
                 copying--
                 result.exceptionOrNull()?.let { problem = it.message ?: "$it" }
             }
+            showFiles()
         }
-        load()
     }
 
     private fun submit() {
         if (body.isBlank()) {
             problem = "Write something first."
-            return show(Page.WRITE)
+            return update()
         }
         problem = ""
         Errata.disk.execute {
@@ -405,7 +596,7 @@ internal class NoteActivity : Activity() {
                     deliver()
                 }.onFailure {
                     problem = "This device could not save the note: ${it.message}"
-                    show(Page.WRITE)
+                    update()
                 }
             }
         }
@@ -423,14 +614,17 @@ internal class NoteActivity : Activity() {
             val sent = !Outbox.contains(context, id)
             runOnUiThread {
                 if (saved != id) return@runOnUiThread
-                problem = if (sent) "" else result.exceptionOrNull()?.message.orEmpty()
+                val error = result.exceptionOrNull().takeUnless { sent }
+                problem = error?.message.orEmpty()
+                disconnected = (error as? SendException)?.disconnected == true
                 show(if (sent) Page.SENT else Page.SAVED)
-                if (sent) frame.postDelayed({ if (saved == id) finishAndRemoveTask() }, 1200)
+                if (sent) frame.postDelayed({ if (saved == id) finish() }, 1200)
             }
         }
     }
 
     private fun resultPage(): View = page("Your note", {
+        update = {}
         when (page) {
             Page.SENDING -> {
                 add(row(14) {
@@ -444,15 +638,18 @@ internal class NoteActivity : Activity() {
                 accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
             })
             else -> {
-                add(text("Your note is saved on this device and will be sent as soon as that works."))
+                add(text(
+                    if (disconnected) "Your note is saved on this device. Connect again to send it."
+                    else "Your note is saved on this device and will be sent as soon as that works."
+                ))
                 add(problem(problem))
             }
         }
     }) {
         if (page == Page.SAVED) add(row(12) {
-            add(button("Connect again") { problem = ""; show(Page.CONNECT) })
-            add(View(context), weight = 1f)
-            add(button("Close", primary = true) { finishAndRemoveTask() })
+            add(button("Connect again", disconnected) { problem = ""; show(Page.CONNECT) })
+            add(Space(context), weight = 1f)
+            add(button("Close", !disconnected) { finish() })
         })
     }
 }

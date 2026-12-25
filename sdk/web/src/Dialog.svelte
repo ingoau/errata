@@ -1,9 +1,9 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { deviceInfo, type Capture } from './dialog.ts';
-	import { flush, lookUp, SendError, uuid } from './send.ts';
+	import { discard, flush, lookUp, SendError, uuid } from './send.ts';
 	import * as store from './store.ts';
-	import type { QueuedFile } from './types.ts';
+	import type { QueuedFile, QueuedNote } from './types.ts';
 
 	let { capture, onclosed }: { capture: Capture; onclosed: () => void } = $props();
 
@@ -12,14 +12,19 @@
 		['idea', 'Idea'],
 		['other', 'Other']
 	];
-	const imageType = /^image\//;
+
+	const when = { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' } as const;
 
 	let dialog: HTMLDialogElement;
-	let view = $state<'connect' | 'write' | 'sending' | 'sent' | 'saved'>(
+	let view = $state<'connect' | 'write' | 'pending' | 'sending' | 'sent' | 'saved'>(
 		store.readConnection() ? 'write' : 'connect'
 	);
+	const titles = { connect: 'Connect to Errata', write: 'New note', pending: 'Pending notes' };
 	let target = $state.raw(store.readTarget());
-	let waiting = $state(0);
+	/** Notes from before that still have to be sent. */
+	let pending = $state.raw<QueuedNote[]>([]);
+	/** The pending note that is deleted if its button is pressed once more. */
+	let deleting = $state('');
 	let problem = $state('');
 	let busy = $state(false);
 	/** This note's place in the queue, once it is there. Connecting again then sends it. */
@@ -39,10 +44,7 @@
 
 	onMount(() => {
 		dialog.showModal();
-		store.countNotes().then(
-			(count) => (waiting = count),
-			() => {}
-		);
+		void loadPending();
 		if (view === 'write') void checkConnection();
 		return () => screenshotUrl && URL.revokeObjectURL(screenshotUrl);
 	});
@@ -61,10 +63,37 @@
 		}
 	}
 
-	async function reconnect() {
-		view = 'connect';
+	async function loadPending() {
+		const notes = await store.queuedNotes().catch(() => []);
+		pending = notes.sort((a, b) => a.note.createdAt - b.note.createdAt);
+	}
+
+	function show(next: 'connect' | 'write' | 'pending') {
+		view = next;
 		problem = '';
-		waiting = await store.countNotes().catch(() => 0);
+		deleting = '';
+		void loadPending();
+	}
+
+	async function sendPending() {
+		problem = '';
+		busy = true;
+		try {
+			await flush();
+		} catch (error) {
+			problem = error instanceof Error ? error.message : String(error);
+		}
+		await loadPending();
+		busy = false;
+	}
+
+	async function remove(id: string) {
+		if (deleting !== id) {
+			deleting = id;
+			return;
+		}
+		await discard(id);
+		await loadPending();
 	}
 
 	async function connect(event: SubmitEvent) {
@@ -83,7 +112,7 @@
 			if (saved) void deliver();
 			else {
 				view = 'write';
-				if (waiting) flush().catch(() => {});
+				if (pending.length) flush().catch(() => {}).then(loadPending);
 			}
 		} catch (error) {
 			problem = error instanceof Error ? error.message : String(error);
@@ -178,9 +207,12 @@
 	}}
 >
 	<header>
-		<h1 id="title">
-			{view === 'connect' ? 'Connect to Errata' : view === 'write' ? 'New note' : 'Your note'}
-		</h1>
+		<h1 id="title">{view in titles ? titles[view as keyof typeof titles] : 'Your note'}</h1>
+		{#if view === 'write' && pending.length}
+			<button type="button" class="link" onclick={() => show('pending')}>
+				{pending.length} pending<i> {pending.length === 1 ? 'note' : 'notes'}</i>
+			</button>
+		{/if}
 		<button type="button" class="close" aria-label="Close" onclick={() => dialog.close()}>
 			<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
 				<path d="M6 6l12 12M18 6L6 18" />
@@ -203,15 +235,15 @@
 					bind:value={code}
 				/>
 			</label>
-			{#if waiting}
+			{#if pending.length}
 				<p class="quiet">
-					{waiting === 1 ? 'A note is' : `${waiting} notes are`} waiting here and will be sent once you connect.
+					{pending.length === 1 ? 'A note is' : `${pending.length} notes are`} waiting here and will be sent once you connect.
 				</p>
 			{/if}
 			{#if problem}<p class="problem" role="alert">{problem}</p>{/if}
 			<footer>
 				{#if target && !saved}
-					<button type="button" onclick={() => ((view = 'write'), (problem = ''))}>Cancel</button>
+					<button type="button" onclick={() => show('write')}>Cancel</button>
 				{/if}
 				<button class="primary" disabled={busy}>{busy ? 'Connecting…' : 'Connect'}</button>
 			</footer>
@@ -262,7 +294,7 @@
 					{#each files as file (file)}
 						<li>
 							<span>{file.name}</span>
-							<button type="button" onclick={() => (files = files.filter((other) => other !== file))}>
+							<button type="button" class="link" onclick={() => (files = files.filter((other) => other !== file))}>
 								Remove<i> {file.name}</i>
 							</button>
 						</li>
@@ -287,9 +319,42 @@
 			</footer>
 			<p class="quiet">
 				{target ? `Goes to ${target.project} as ${target.device}.` : 'Connected to Errata.'}
-				<button type="button" onclick={reconnect}>Change</button>
+				<button type="button" class="link" onclick={() => show('connect')}>Change</button>
 			</p>
 		</form>
+	{:else if view === 'pending'}
+		<div class="result">
+			<p>
+				{pending.length
+					? 'These are saved in this browser and will be sent as soon as that works.'
+					: 'Nothing is waiting to be sent.'}
+			</p>
+			<ul class="pending">
+				{#each pending as { id, note, files } (id)}
+					<li>
+						<div>
+							<span>{note.body.trim().split('\n')[0]}</span>
+							<span class="quiet">
+								{new Date(note.createdAt).toLocaleString([], when)}{#if files.length},
+									{files.length} {files.length === 1 ? 'attachment' : 'attachments'}{/if}
+							</span>
+						</div>
+						<button type="button" class={['link', { danger: deleting === id }]} onclick={() => remove(id)}>
+							{deleting === id ? 'Delete for good' : 'Delete'}
+						</button>
+					</li>
+				{/each}
+			</ul>
+			{#if problem}<p class="problem" role="alert">{problem}</p>{/if}
+			<footer>
+				<button type="button" onclick={() => show('write')}>Back</button>
+				{#if pending.length}
+					<button type="button" class="primary" disabled={busy} onclick={sendPending}>
+						{busy ? 'Sending…' : 'Send now'}
+					</button>
+				{/if}
+			</footer>
+		</div>
 	{:else}
 		<div class="result" role="status">
 			{#if view === 'sending'}
@@ -303,7 +368,7 @@
 				<p>Your note is saved in this browser and will be sent as soon as that works.</p>
 				<p class="problem">{problem}</p>
 				<footer>
-					<button type="button" onclick={reconnect}>Connect again</button>
+					<button type="button" onclick={() => show('connect')}>Connect again</button>
 					<button type="button" class="primary" onclick={() => dialog.close()}>Close</button>
 				</footer>
 			{/if}
@@ -372,6 +437,7 @@
 	}
 
 	h1 {
+		margin-right: auto;
 		font-size: 1.125rem;
 		font-weight: 700;
 	}
@@ -560,14 +626,32 @@
 		gap: 0.75rem;
 	}
 
+	.pending {
+		display: grid;
+		gap: 0.6rem;
+	}
+
+	li div {
+		display: grid;
+		min-width: 0;
+	}
+
 	li span {
 		overflow: hidden;
 		text-overflow: ellipsis;
 		white-space: nowrap;
 	}
 
-	li button,
-	.quiet button {
+	.pending span {
+		display: -webkit-box;
+		-webkit-box-orient: vertical;
+		-webkit-line-clamp: 2;
+		overflow-wrap: anywhere;
+		white-space: normal;
+	}
+
+	.link {
+		flex: none;
 		min-height: 2rem;
 		padding: 0;
 		background: none;
@@ -577,12 +661,17 @@
 		text-underline-offset: 0.18em;
 	}
 
+	button.link:hover {
+		background: none;
+	}
+
 	.quiet {
 		color: var(--graphite);
 		font-size: 0.875rem;
 	}
 
-	.problem {
+	.problem,
+	.danger {
 		color: var(--red);
 	}
 

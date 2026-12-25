@@ -110,6 +110,13 @@ function retryLater() {
 	timer = setTimeout(() => void flush().catch(() => {}), delay);
 }
 
+/** Only one tab works on the queue at a time. */
+const alone = async (work: () => Promise<unknown>) =>
+	navigator.locks ? navigator.locks.request('errata-send', work) : work();
+
+/** Gives up on a waiting note. One that is just being sent is sent first. */
+export const discard = (id: string) => alone(() => deleteNote(id));
+
 /**
  * Sends everything that is waiting. Throws the first problem it runs into, after arranging to
  * try again. Notes only ever leave the queue once the server has all of them.
@@ -129,9 +136,7 @@ export async function flush(): Promise<void> {
 			}
 		}
 	};
-	// Only one tab sends at a time.
-	if (navigator.locks) await navigator.locks.request('errata-send', work);
-	else await work();
+	await alone(work);
 	if (problem) {
 		retryLater();
 		throw problem;

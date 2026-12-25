@@ -7,6 +7,7 @@ import android.os.Bundle
 import android.util.Log
 import android.view.View
 import android.widget.Button
+import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.Switch
 import android.widget.TextView
@@ -29,7 +30,6 @@ class TimerActivity : Activity() {
         val space = (20 * resources.displayMetrics.density).toInt()
         val column = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            fitsSystemWindows = true
             setPadding(space, space, space, space)
         }
         column.addView(TextView(this).apply { text = "3:00"; textSize = 56f })
@@ -53,7 +53,7 @@ class TimerActivity : Activity() {
             setOnCheckedChangeListener { _, on -> Errata.setEnabled(context, on) }
         })
         column.button("Write a note") { report("timer") }
-        setContentView(column)
+        setContentView(FrameLayout(this).apply { fitsSystemWindows = true; addView(column) })
     }
 
     private fun report(screen: String) = Errata.open(

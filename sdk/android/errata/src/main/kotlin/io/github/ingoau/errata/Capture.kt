@@ -67,7 +67,7 @@ private fun deviceInfo(context: Context): JSONObject {
     return JSONObject()
         .put("Device", "${Build.MANUFACTURER.replaceFirstChar(Char::uppercase)} ${Build.MODEL}")
         .put("Android", "${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})")
-        .put("Screen", "${metrics.widthPixels} × ${metrics.heightPixels} at ${metrics.densityDpi} dpi")
+        .put("Display", "${metrics.widthPixels} × ${metrics.heightPixels} at ${metrics.densityDpi} dpi")
         .put("App", "${context.packageName}, ${if (debuggable) "debug" else "release"} build")
         .put("Language", Locale.getDefault().toLanguageTag())
         .put("Time zone", TimeZone.getDefault().id)
@@ -153,5 +153,8 @@ private fun Canvas.drawWindow(content: Bitmap, view: View, base: View) {
     }
     val origin = IntArray(2).also(base::getLocationOnScreen)
     val place = IntArray(2).also(view::getLocationOnScreen)
-    drawBitmap(content, (place[0] - origin[0]).toFloat(), (place[1] - origin[1]).toFloat(), null)
+    // The copy also has the window's shadow, on all sides of the view.
+    val left = place[0] - origin[0] - (content.width - view.width) / 2
+    val top = place[1] - origin[1] - (content.height - view.height) / 2
+    drawBitmap(content, left.toFloat(), top.toFloat(), null)
 }

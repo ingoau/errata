@@ -132,6 +132,50 @@ test('the form opens even if the app was offline before it was ever used', async
 	await context.close();
 });
 
+test('pending notes can be looked at, sent and deleted from the form', async () => {
+	const phone = { viewport: { width: 360, height: 640 }, hasTouch: true, isMobile: true };
+	const person = await visitor(phone);
+	const { page, context, dialog } = person;
+	const saved = dialog.getByText('Your note is saved in this browser');
+	const close = dialog.getByRole('button', { name: 'Close' }).last();
+	await context.route(`${errata.url}/**`, (route) => route.abort());
+	await write(person, 'The pause button is hard to hit with wet hands');
+	await saved.waitFor();
+	await close.click();
+	await write(person, 'Written by mistake', 'hello');
+	await saved.waitFor();
+	await close.click();
+
+	await page.keyboard.press('Alt+Shift+KeyF');
+	await dialog.getByRole('textbox', { name: 'Note' }).fill('A third one');
+	await screenshot(page, '55-sdk-with-pending');
+	await dialog.getByRole('button', { name: '2 pending notes' }).click();
+	const items = dialog.getByRole('listitem');
+	await items.nth(1).waitFor();
+	assert.match(await items.nth(0).innerText(), /^The pause button .*\n.*, 1 attachment/);
+	await dialog.getByRole('button', { name: 'Send now' }).click();
+	await dialog.getByText('Could not reach').waitFor();
+	await screenshot(page, '56-sdk-pending');
+
+	const mistake = items.filter({ hasText: 'Written by mistake' });
+	await mistake.getByRole('button', { name: 'Delete' }).click();
+	assert.equal(await queued(page), 2, 'deleting asks first');
+	await mistake.getByRole('button', { name: 'Delete for good' }).click();
+	await mistake.waitFor({ state: 'detached' });
+
+	await context.unroute(`${errata.url}/**`);
+	await dialog.getByRole('button', { name: 'Send now' }).click();
+	await dialog.getByText('Nothing is waiting to be sent').waitFor();
+	await arrived('The pause button is hard to hit with wet hands');
+	const { notes } = (await api(owner, 'GET', 'notes')).body;
+	assert.ok(!notes.some(({ title }) => title === 'Written by mistake'));
+
+	await dialog.getByRole('button', { name: 'Back' }).click();
+	assert.equal(await dialog.getByRole('textbox', { name: 'Note' }).inputValue(), 'A third one');
+	assert.equal(await dialog.getByRole('button', { name: /pending/ }).count(), 0);
+	await context.close();
+});
+
 test('an upload that breaks halfway carries on without a duplicate', async () => {
 	const person = await visitor();
 	const { page, context, dialog } = person;

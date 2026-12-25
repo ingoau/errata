@@ -16,6 +16,7 @@ import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.Button
 import android.widget.CheckBox
 import android.widget.EditText
+import android.widget.ImageButton
 import android.widget.LinearLayout
 import android.widget.RadioButton
 import android.widget.RadioGroup
@@ -73,6 +74,19 @@ internal fun Context.problem(content: CharSequence) = text(content, color = R.co
     accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
 }
 
+/** Moves the space around a view's content out of the way, so that the content lines up. */
+internal fun View.outdent(start: Number = 0, end: Number = 0) {
+    val margins = layoutParams as ViewGroup.MarginLayoutParams
+    margins.marginStart = -context.dp(start)
+    margins.marginEnd = -context.dp(end)
+}
+
+/** Takes up no space while there is nothing to say. */
+internal fun TextView.showText(content: String) {
+    text = content
+    visibility = if (content.isEmpty()) View.GONE else View.VISIBLE
+}
+
 internal fun Context.button(label: String, primary: Boolean = false, onClick: () -> Unit) =
     Button(this).apply {
         text = label
@@ -85,6 +99,14 @@ internal fun Context.button(label: String, primary: Boolean = false, onClick: ()
         setPadding(dp(18), 0, dp(18), 0)
         setTextColor(getColor(if (primary) R.color.errata_on_blue else R.color.errata_ink))
         background = ripple(box(getColor(if (primary) R.color.errata_blue else R.color.errata_press)))
+        setOnClickListener { onClick() }
+    }
+
+internal fun Context.iconButton(icon: Int, description: String, onClick: () -> Unit) =
+    ImageButton(this).apply {
+        setImageResource(icon)
+        contentDescription = description
+        background = ripple(box(Color.TRANSPARENT))
         setOnClickListener { onClick() }
     }
 
