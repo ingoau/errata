@@ -156,7 +156,7 @@
 		<section>
 			<h2>Context</h2>
 			<dl>
-				{#each facts as [label, value] (label)}
+				{#each facts as [label, value], index (index)}
 					<div>
 						<dt>{label}</dt>
 						<dd>
@@ -189,7 +189,7 @@
 	<section>
 		<h2>Comments</h2>
 		<ol class="timeline">
-			{#each timeline as entry (entry.type === 'comment' ? entry.comment.id : entry.at)}
+			{#each timeline as entry, index (entry.type === 'comment' ? entry.comment.id : index)}
 				{#if entry.type === 'comment'}
 					<li>
 						<div class="byline">

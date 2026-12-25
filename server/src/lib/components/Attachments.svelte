@@ -92,6 +92,7 @@
 	.media {
 		display: flex;
 		flex-wrap: wrap;
+		align-items: start;
 		gap: 1rem;
 	}
 

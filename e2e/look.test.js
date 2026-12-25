@@ -43,7 +43,8 @@ before(async () => {
 				appVersion: '1.4.2',
 				commit: '3f9c2ab',
 				screen: 'https://tea.example.com/timer',
-				device: { Browser: 'Chrome 143 on macOS', Viewport: '1280 × 800 at 2x' }
+				// Clients choose these labels, so one may be the same as ours.
+				device: { Browser: 'Chrome 143 on macOS', Screen: '1280 × 800 at 2x' }
 			},
 			data: { secondsLeft: 180, running: true },
 			logs: [
