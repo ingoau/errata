@@ -249,8 +249,11 @@
 		display: grid;
 		grid-template-columns: minmax(0, 1fr);
 		gap: 1.5rem;
-		max-width: 52rem;
 		padding: 0 1.25rem 4rem;
+	}
+
+	article > :global(:not(.bar)) {
+		max-width: 47rem;
 	}
 
 	.bar {
@@ -330,7 +333,7 @@
 
 	dl > div {
 		display: grid;
-		grid-template-columns: minmax(6.5rem, 10rem) minmax(0, 1fr);
+		grid-template-columns: minmax(6rem, 26%) minmax(0, 1fr);
 		gap: 1rem;
 		padding: 0.3rem 0;
 	}

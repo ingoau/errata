@@ -49,13 +49,37 @@ export async function fetchProfile(accessToken?: string, idToken?: string) {
 	const { groups_claim, admin_group } = getConfig().auth.oidc!;
 	const groups = [profile[groups_claim] ?? []].flat();
 	const sub = String(profile.sub);
-	const email = String(profile.email ?? `${sub}@oidc.invalid`);
 	return {
 		sub,
-		email,
-		name: String(profile.preferred_username ?? profile.name ?? profile.nickname ?? email),
+		// Better Auth needs a unique address. Real ones can change hands, so make one up.
+		email: `${Buffer.from(sub).toString('hex')}@oidc.invalid`,
+		name: String(
+			profile.name ?? profile.preferred_username ?? profile.nickname ?? profile.email ?? sub
+		),
 		role: groups.includes(admin_group) ? 'admin' : 'member'
 	};
+}
+
+/**
+ * Called as someone signs in. Better Auth has just stored their tokens, but it does not let a
+ * profile set `role`, so that is done here. If the provider cannot be asked, they can't sign in.
+ */
+export async function recordSignIn(userId: string) {
+	const account = get<{ accessToken: string | null; idToken: string | null }>(
+		'select accessToken, idToken from account where userId = ? and providerId = ?',
+		userId,
+		OIDC_PROVIDER
+	);
+	const { role } = await fetchProfile(
+		account?.accessToken ?? undefined,
+		account?.idToken ?? undefined
+	);
+	run(
+		'update user set verifiedAt = ?, suspendedAt = null, role = ? where id = ?',
+		Date.now(),
+		role,
+		userId
+	);
 }
 
 /**
@@ -100,8 +124,10 @@ function suspend(userId: string) {
 	console.log(`The identity provider no longer vouches for user ${userId}; access suspended`);
 }
 
+const interval = () => getConfig().auth.oidc!.recheck_minutes * 60_000;
+
 async function recheckAll() {
-	const due = Date.now() - getConfig().auth.oidc!.recheck_minutes * 60_000;
+	const due = Date.now() - interval();
 	const users = all<{ id: string }>(
 		'select id from user where suspendedAt is null and coalesce(verifiedAt, 0) < ?',
 		due
@@ -116,7 +142,7 @@ async function recheckAll() {
 export function startRechecking() {
 	const loop = async () => {
 		await recheckAll();
-		setTimeout(loop, 60_000).unref();
+		setTimeout(loop, Math.min(60_000, interval())).unref();
 	};
 	void loop();
 }

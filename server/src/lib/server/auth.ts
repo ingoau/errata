@@ -9,7 +9,7 @@ import { genericOAuth, jwt } from 'better-auth/plugins';
 import { getConfig } from './config.ts';
 import { db, get, run } from './db.ts';
 import { findLink, useLink, type Link } from './links.ts';
-import { fetchProfile, OIDC_PROVIDER } from './oidc.ts';
+import { fetchProfile, OIDC_PROVIDER, recordSignIn } from './oidc.ts';
 import { newId, serverSecret } from './secrets.ts';
 
 /** The address of the MCP endpoint, which is also the audience of its access tokens. */
@@ -42,6 +42,8 @@ function create() {
 				verifiedAt: { type: 'number', bigint: true, required: false, input: false }
 			}
 		},
+		// People are matched by the provider's own id for them, never by email address.
+		account: { accountLinking: { enabled: false } },
 		session: { expiresIn: 60 * 60 * 24 * 30, updateAge: 60 * 60 * 24 },
 		databaseHooks: {
 			session: {
@@ -50,13 +52,7 @@ function create() {
 						if (get('select 1 from user where id = ? and removedAt is not null', userId)) {
 							throw new APIError('FORBIDDEN', { message: 'This account has been removed' });
 						}
-						if (oidc) {
-							run(
-								'update user set verifiedAt = ?, suspendedAt = null where id = ?',
-								Date.now(),
-								userId
-							);
-						}
+						if (oidc) await recordSignIn(userId);
 					}
 				}
 			}
@@ -71,6 +67,9 @@ function create() {
 				consentPage: '/authorize',
 				resource: mcpResource(),
 				scopes: [MCP_SCOPE, 'offline_access'],
+				// Older clients never ask for a refresh token, so this is how often they have to
+				// sign in again. A long life is fine: mcpActor() checks every request for access.
+				accessTokenExpiresIn: 60 * 60 * 24,
 				refreshTokenExpiresIn: 60 * 60 * 24 * 90,
 				// Dynamic registration is deprecated in the current MCP spec, but many clients
 				// still depend on it. A registered client can do nothing until someone approves it.
@@ -93,8 +92,7 @@ function create() {
 									getUserInfo: async (tokens) => {
 										const profile = await fetchProfile(tokens.accessToken, tokens.idToken);
 										return { ...profile, id: profile.sub, emailVerified: true };
-									},
-									mapProfileToUser: (profile) => ({ role: profile.role })
+									}
 								}
 							]
 						})

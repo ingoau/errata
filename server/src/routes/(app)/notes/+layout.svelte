@@ -44,7 +44,7 @@
 
 <div class={['panes', { reading }]}>
 	<section class="pane list-pane" aria-label="Notes">
-		<div class="filters">
+		<div class="filters" hidden={!data.projects.length}>
 			<div class="line">
 				<nav aria-label="Status">
 					{#each tabs as tab (tab.value)}
@@ -161,7 +161,7 @@
 <NewNote bind:open={writing} projects={data.projects} project={data.filter.project} />
 
 <style>
-	.filters {
+	.filters:not([hidden]) {
 		display: grid;
 		gap: 0.6rem;
 		padding: 0.25rem 1.25rem 0.9rem;
