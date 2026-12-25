@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="errata_paper">#14181D</color>
+    <color name="errata_sheet">#1F262E</color>
+    <color name="errata_press">#2B343E</color>
+    <color name="errata_raised">#46525F</color>
+    <color name="errata_line">#2F3843</color>
+    <color name="errata_ink">#E9EEF3</color>
+    <color name="errata_graphite">#9BA8B5</color>
+    <color name="errata_blue">#62BDF0</color>
+    <color name="errata_on_blue">#06202E</color>
+    <color name="errata_red">#FF8A8F</color>
+    <bool name="errata_light">false</bool>
+
+    <style name="Errata" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/errata_paper</item>
+        <item name="android:colorAccent">@color/errata_blue</item>
+        <item name="android:colorControlActivated">@color/errata_blue</item>
+        <item name="android:textColorPrimary">@color/errata_ink</item>
+        <item name="android:textColorHint">@color/errata_graphite</item>
+        <item name="android:statusBarColor">@color/errata_paper</item>
+        <item name="android:windowLightStatusBar">@bool/errata_light</item>
+    </style>
+</resources>

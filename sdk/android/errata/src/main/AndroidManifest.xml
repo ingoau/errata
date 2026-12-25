@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+
+    <application>
+        <!-- In a task of its own, so that there is only ever one form, however it was opened. -->
+        <activity
+            android:name=".NoteActivity"
+            android:configChanges="density|keyboard|keyboardHidden|orientation|screenLayout|screenSize|smallestScreenSize"
+            android:exported="false"
+            android:label="@string/errata_title"
+            android:launchMode="singleTask"
+            android:taskAffinity="${applicationId}.errata"
+            android:theme="@style/Errata"
+            android:windowSoftInputMode="adjustResize" />
+
+        <!-- Errata.setEnabled() switches this on, so other apps only list it while Errata is on. -->
+        <activity-alias
+            android:name=".ShareActivity"
+            android:enabled="false"
+            android:exported="true"
+            android:label="@string/errata_title"
+            android:targetActivity=".NoteActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <action android:name="android.intent.action.SEND_MULTIPLE" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="*/*" />
+            </intent-filter>
+        </activity-alias>
+
+        <service
+            android:name=".SendJob"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
+    </application>
+</manifest>
