@@ -18,7 +18,7 @@
 	],
 	"scripts": {
 		"build": "vite build --config sdk/web/vite.config.ts && tsc --project sdk/web/tsconfig.json",
-		"prepare": "npm run build",
+		"prepare": "node sdk/web/prepare.js",
 		"test": "node --test sdk/web/tests/*.test.ts"
 	},
 	"devDependencies": {
