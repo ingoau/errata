@@ -41,9 +41,12 @@ async function fromStream(stream: MediaStream): Promise<HTMLCanvasElement> {
 	}
 }
 
+/** The library that draws the page. Only needed when there is no screen capture. */
+export const loadPainter = () => import('modern-screenshot');
+
 /** Redraws the visible part of the page from the DOM, for when there is no screen capture. */
 async function fromDom(): Promise<HTMLCanvasElement> {
-	const { domToCanvas } = await import('modern-screenshot');
+	const { domToCanvas } = await loadPainter();
 	const page = document.documentElement;
 	const background = [document.body, page]
 		.map((element) => getComputedStyle(element).backgroundColor)

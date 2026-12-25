@@ -117,6 +117,21 @@ test('it is also sent as soon as the network is back, without a reload', async (
 	await context.close();
 });
 
+test('the form opens even if the app was offline before it was ever used', async () => {
+	const person = await visitor();
+	const { page, context, dialog } = person;
+	await page.waitForFunction(
+		() => performance.getEntriesByType('resource').filter(({ name }) => /dialog|dist\/dist/.test(name)).length === 2
+	);
+	await page.waitForLoadState('networkidle');
+	await context.setOffline(true);
+	await write(person, 'Offline from the start');
+	await dialog.getByText('Your note is saved in this browser').waitFor();
+	await context.setOffline(false);
+	await arrived('Offline from the start');
+	await context.close();
+});
+
 test('an upload that breaks halfway carries on without a duplicate', async () => {
 	const person = await visitor();
 	const { page, context, dialog } = person;

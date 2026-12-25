@@ -1,0 +1,5 @@
+# JitPack builds the Android SDK from its subfolder.
+jdk:
+  - openjdk21
+install:
+  - cd sdk/android && ./gradlew :errata:publishToMavenLocal -Pgroup=$GROUP -Pversion=$VERSION

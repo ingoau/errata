@@ -50,7 +50,7 @@
 		['J', 'Next in the list'],
 		['K', 'Previous in the list'],
 		['Enter', 'Write a comment'],
-		['Ctrl or ⌘ + Enter', 'Send it'],
+		['Ctrl or Cmd + Enter', 'Send it'],
 		['1, 2, 3', 'Mark as open, in progress or done'],
 		['N', 'New note'],
 		['/', 'Search'],

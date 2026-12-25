@@ -3,7 +3,7 @@
 	"private": true,
 	"type": "module",
 	"scripts": {
-		"test": "node --test --test-timeout=300000"
+		"test": "node --test --test-timeout=300000 --test-concurrency=2"
 	},
 	"devDependencies": {
 		"@modelcontextprotocol/client": "^2.6.0",

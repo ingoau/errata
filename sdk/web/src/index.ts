@@ -1,5 +1,5 @@
 import { capturedLines, startCapture, stopCapture } from './capture.ts';
-import { requestScreen, takeScreenshot } from './screenshot.ts';
+import { loadPainter, requestScreen, takeScreenshot } from './screenshot.ts';
 import { resumeSending } from './send.ts';
 import * as store from './store.ts';
 import type { AppInfo, LogEntry, OpenOptions } from './types.ts';
@@ -96,6 +96,9 @@ function start() {
 	if (!resumed) {
 		resumed = true;
 		void resumeSending();
+		// Fetches the form ahead of time, so that it also opens once the network or the app's own
+		// server is gone.
+		setTimeout(() => void Promise.allSettled([import('./dialog.ts'), loadPainter()]), 1000);
 	}
 }
 
