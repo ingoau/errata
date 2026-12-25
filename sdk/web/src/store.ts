@@ -1,4 +1,4 @@
-import type { Connection, NotePayload, QueuedNote, Target } from './types.ts';
+import type { Connection, QueuedNote, Target } from './types.ts';
 
 /** Small settings live in localStorage, notes that still have to be sent in IndexedDB. */
 
@@ -89,7 +89,6 @@ async function store<T>(
 
 export const putNote = (note: QueuedNote) => store('readwrite', (notes) => notes.put(note));
 export const deleteNote = (id: string) => store('readwrite', (notes) => notes.delete(id));
+export const hasNote = async (id: string) => (await store('readonly', (notes) => notes.count(id))) > 0;
 export const queuedNotes = (): Promise<QueuedNote[]> => store('readonly', (notes) => notes.getAll());
 export const countNotes = () => store('readonly', (notes) => notes.count());
-
-export type { NotePayload };

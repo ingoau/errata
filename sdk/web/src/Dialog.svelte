@@ -1,8 +1,9 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { deviceInfo, type Capture } from './dialog.ts';
-	import { flush, lookUp, SendError } from './send.ts';
+	import { flush, lookUp, SendError, uuid } from './send.ts';
 	import * as store from './store.ts';
+	import type { QueuedFile } from './types.ts';
 
 	let { capture, onclosed }: { capture: Capture; onclosed: () => void } = $props();
 
@@ -21,6 +22,8 @@
 	let waiting = $state(0);
 	let problem = $state('');
 	let busy = $state(false);
+	/** This note's place in the queue, once it is there. Connecting again then sends it. */
+	let saved = '';
 
 	let code = $state('');
 
@@ -58,6 +61,12 @@
 		}
 	}
 
+	async function reconnect() {
+		view = 'connect';
+		problem = '';
+		waiting = await store.countNotes().catch(() => 0);
+	}
+
 	async function connect(event: SubmitEvent) {
 		event.preventDefault();
 		problem = '';
@@ -71,12 +80,10 @@
 			target = await lookUp(connection);
 			store.saveConnection(connection, target);
 			code = '';
-			view = 'write';
-			if (waiting) {
-				void flush().then(
-					() => (waiting = 0),
-					() => {}
-				);
+			if (saved) void deliver();
+			else {
+				view = 'write';
+				if (waiting) flush().catch(() => {});
 			}
 		} catch (error) {
 			problem = error instanceof Error ? error.message : String(error);
@@ -99,17 +106,10 @@
 		event.preventDefault();
 		problem = '';
 		const { app, logs, createdAt, data, screen, screenshot } = capture;
-		const chosen: { id: string; blob: Blob; name: string; kind: 'screenshot' | 'file' }[] = files.map(
-			(file) => ({ id: uuid(), blob: file, name: file.name, kind: 'file' })
-		);
+		const chosen: QueuedFile[] = files.map((blob) => ({ kind: 'file', name: blob.name, blob }));
 		if (screenshot && withScreenshot) {
 			const extension = screenshot.type.split('/')[1] ?? 'png';
-			chosen.unshift({
-				id: uuid(),
-				blob: screenshot,
-				name: `screenshot.${extension}`,
-				kind: 'screenshot'
-			});
+			chosen.unshift({ kind: 'screenshot', name: `screenshot.${extension}`, blob: screenshot });
 		}
 		const id = uuid();
 		busy = true;
@@ -117,10 +117,8 @@
 			// Saved first and sent second, so that nothing is lost if sending goes wrong.
 			await store.putNote({
 				id,
-				created: false,
-				files: chosen.map(({ id, blob }) => ({ id, blob })),
+				files: chosen,
 				note: {
-					id,
 					kind,
 					body,
 					createdAt,
@@ -131,14 +129,7 @@
 						device: deviceInfo()
 					},
 					data,
-					logs: withLogs ? logs : [],
-					attachments: chosen.map(({ id, blob, name, kind }) => ({
-						id,
-						kind,
-						name,
-						type: blob.type || 'application/octet-stream',
-						size: blob.size
-					}))
+					logs: withLogs ? logs : []
 				}
 			});
 		} catch (error) {
@@ -147,25 +138,26 @@
 		} finally {
 			busy = false;
 		}
+		saved = id;
 		store.saveDraft('');
-		view = 'sending';
-		try {
-			await flush();
-			view = 'sent';
-			setTimeout(() => dialog?.close(), 1200);
-		} catch (error) {
-			problem = error instanceof Error ? error.message : String(error);
-			view = 'saved';
-		}
+		await deliver();
 	}
 
-	/** crypto.randomUUID only exists on HTTPS pages, and apps under test are often on plain HTTP. */
-	function uuid() {
-		const bytes = crypto.getRandomValues(new Uint8Array(16));
-		bytes[6] = (bytes[6] & 0x0f) | 0x40;
-		bytes[8] = (bytes[8] & 0x3f) | 0x80;
-		const hex = Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
-		return hex.replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/, '$1-$2-$3-$4-$5');
+	async function deliver() {
+		view = 'sending';
+		problem = '';
+		try {
+			await flush();
+		} catch (error) {
+			// The problem may have been with an older note.
+			if (await store.hasNote(saved)) {
+				problem = error instanceof Error ? error.message : String(error);
+				view = 'saved';
+				return;
+			}
+		}
+		view = 'sent';
+		setTimeout(() => dialog?.close(), 1200);
 	}
 </script>
 
@@ -291,7 +283,7 @@
 			</footer>
 			<p class="quiet">
 				{target ? `Goes to ${target.project} as ${target.device}.` : 'Connected to Errata.'}
-				<button type="button" onclick={() => ((view = 'connect'), (problem = ''))}>Change</button>
+				<button type="button" onclick={reconnect}>Change</button>
 			</p>
 		</form>
 	{:else}
@@ -307,7 +299,7 @@
 				<p>Your note is saved in this browser and will be sent as soon as that works.</p>
 				<p class="problem">{problem}</p>
 				<footer>
-					<button type="button" onclick={() => ((view = 'connect'), (problem = ''))}>Connect again</button>
+					<button type="button" onclick={reconnect}>Connect again</button>
 					<button type="button" class="primary" onclick={() => dialog.close()}>Close</button>
 				</footer>
 			{/if}

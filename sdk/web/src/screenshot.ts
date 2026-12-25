@@ -56,6 +56,10 @@ async function fromDom(): Promise<HTMLCanvasElement> {
 		// Shifts the page to its scroll position while fixed elements stay where they are.
 		style: { position: 'relative', top: `${-scrollY}px`, left: `${-scrollX}px`, overflow: 'visible' },
 		filter: (node) => !(node instanceof Element && node.localName === 'errata-dialog'),
+		// Copies keep their ticks, but only attributes make it into the picture.
+		onCloneEachNode: (copy) => {
+			if (copy instanceof HTMLInputElement) copy.toggleAttribute('checked', copy.checked);
+		},
 		timeout: 5000
 	});
 }

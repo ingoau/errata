@@ -51,11 +51,19 @@ export interface NotePayload {
 /** A note waiting on this device until the server has all of it. */
 export interface QueuedNote {
 	id: string;
-	note: NotePayload;
-	/** Files that still have to be uploaded, by attachment id. */
-	files: { id: string; blob: Blob }[];
-	/** Set once the server has the note itself. */
-	created: boolean;
+	note: Omit<NotePayload, 'id' | 'attachments'>;
+	files: QueuedFile[];
+	/** How far sending has come, and with which connection. */
+	progress?: { token: string; noteId: string; created: boolean };
+}
+
+export interface QueuedFile {
+	kind: 'screenshot' | 'file';
+	name: string;
+	blob: Blob;
+	/** Its attachment id, once sending has started. */
+	id?: string;
+	sent?: boolean;
 }
 
 export interface Connection {

@@ -15,7 +15,7 @@ const TAG = 'errata-dialog';
 
 /** Resolves once the form is closed. */
 export function showDialog(capture: Capture): Promise<void> {
-	if (!customElements.get(TAG)) customElements.define(TAG, Dialog.element);
+	if (!customElements.get(TAG)) customElements.define(TAG, Dialog.element!);
 	return new Promise((resolve) => {
 		const element = document.createElement(TAG);
 		Object.assign(element, {

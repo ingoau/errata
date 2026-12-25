@@ -1,5 +1,5 @@
 import { countNotes, deleteNote, putNote, queuedNotes, readConnection } from './store.ts';
-import type { Connection, QueuedNote, Target } from './types.ts';
+import type { Connection, NotePayload, QueuedNote, Target } from './types.ts';
 
 export class SendError extends Error {
 	/** The HTTP status, or 0 if the server could not be reached. */
@@ -53,23 +53,51 @@ export async function lookUp(connection: Connection): Promise<Target> {
 
 /** Sends one note, remembering each finished step so that a retry carries on from there. */
 async function send(connection: Connection, item: QueuedNote) {
-	if (!item.created) {
-		await call(connection, 'POST', 'notes', 'application/json', JSON.stringify(item.note));
-		item.created = true;
+	if (item.progress?.token !== connection.token) {
+		// The first attempt, or this browser was connected anew. A new code may lead to another
+		// project, out of reach of whatever was already sent, so start over as a new note.
+		item.progress = { token: connection.token, noteId: uuid(), created: false };
+		for (const file of item.files) Object.assign(file, { id: uuid(), sent: false });
 		await putNote(item);
 	}
-	while (item.files.length) {
-		const [{ id, blob }] = item.files;
+	const { progress } = item;
+	if (!progress.created) {
+		const payload: NotePayload = {
+			...item.note,
+			id: progress.noteId,
+			attachments: item.files.map(({ id, kind, name, blob }) => ({
+				id: id!,
+				kind,
+				name,
+				type: blob.type || 'application/octet-stream',
+				size: blob.size
+			}))
+		};
+		await call(connection, 'POST', 'notes', 'application/json', JSON.stringify(payload));
+		progress.created = true;
+		await putNote(item);
+	}
+	for (const file of item.files) {
+		if (file.sent) continue;
 		try {
-			await call(connection, 'PUT', `attachments/${id}`, 'application/octet-stream', blob);
+			await call(connection, 'PUT', `attachments/${file.id}`, 'application/octet-stream', file.blob);
 		} catch (error) {
 			// Somebody already deleted the note or this file, so there is nothing left to send.
 			if (!(error instanceof SendError) || error.status !== 404) throw error;
 		}
-		item.files.shift();
+		file.sent = true;
 		await putNote(item);
 	}
 	await deleteNote(item.id);
+}
+
+/** crypto.randomUUID only exists on HTTPS pages, and apps under test are often on plain HTTP. */
+export function uuid() {
+	const bytes = crypto.getRandomValues(new Uint8Array(16));
+	bytes[6] = (bytes[6] & 0x0f) | 0x40;
+	bytes[8] = (bytes[8] & 0x3f) | 0x80;
+	const hex = Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
+	return hex.replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/, '$1-$2-$3-$4-$5');
 }
 
 let timer: ReturnType<typeof setTimeout> | undefined;
@@ -88,7 +116,7 @@ function retryLater() {
  */
 export async function flush(): Promise<void> {
 	const connection = readConnection();
-	if (!connection) return;
+	if (!connection) throw new SendError('This browser is not connected to Errata', 401);
 	let problem: unknown;
 	const work = async () => {
 		for (const item of await queuedNotes()) {

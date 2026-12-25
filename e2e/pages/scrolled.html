@@ -1,0 +1,17 @@
+<!doctype html>
+<meta charset="utf-8" />
+<title>Scrolled page</title>
+<style>
+	body { margin: 0; background: rgb(255, 255, 255); }
+	header { position: fixed; inset: 0 0 auto; height: 50px; background: rgb(0, 0, 255); }
+	section { height: 1000px; }
+</style>
+<header></header>
+<section style="background: rgb(255, 0, 0)"></section>
+<section style="background: rgb(0, 128, 0)"></section>
+<section style="background: rgb(255, 255, 0)"></section>
+<button style="position: fixed; right: 0; bottom: 0" onclick="errata.open()">Report</button>
+<script type="module">
+	import * as errata from '../../dist/index.js';
+	window.errata = errata;
+</script>
