@@ -265,5 +265,10 @@ test('the form fits a phone', async () => {
 	assert.equal(width, 0, 'nothing sticks out sideways');
 	assert.ok(send >= 44, 'buttons are big enough to tap');
 	await screenshot(page, '52-sdk-phone');
+	await page.emulateMedia({ colorScheme: 'dark' });
+	await dialog.getByRole('button', { name: 'Change' }).click();
+	await screenshot(page, '53-sdk-connect-phone-dark');
+	await dialog.getByRole('button', { name: 'Cancel' }).click();
+	await screenshot(page, '54-sdk-phone-dark');
 	await context.close();
 });

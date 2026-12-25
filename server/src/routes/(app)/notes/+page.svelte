@@ -10,6 +10,6 @@
 
 <style>
 	p {
-		padding: 2rem 2.5rem;
+		padding: 0.9rem 2.5rem;
 	}
 </style>

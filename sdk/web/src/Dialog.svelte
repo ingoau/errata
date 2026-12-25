@@ -23,7 +23,7 @@
 	let problem = $state('');
 	let busy = $state(false);
 	/** This note's place in the queue, once it is there. Connecting again then sends it. */
-	let saved = '';
+	let saved = $state('');
 
 	let code = $state('');
 
@@ -210,6 +210,9 @@
 			{/if}
 			{#if problem}<p class="problem" role="alert">{problem}</p>{/if}
 			<footer>
+				{#if target && !saved}
+					<button type="button" onclick={() => ((view = 'write'), (problem = ''))}>Cancel</button>
+				{/if}
 				<button class="primary" disabled={busy}>{busy ? 'Connecting…' : 'Connect'}</button>
 			</footer>
 		</form>
@@ -315,8 +318,10 @@
 
 	dialog {
 		--paper: light-dark(#ffffff, #14181d);
-		--sheet: light-dark(#f2f5f8, #1d232a);
-		--line: light-dark(#d0d8e1, #36404c);
+		--sheet: light-dark(#f1f4f7, #1f262e);
+		--press: light-dark(#e3e9ef, #2b343e);
+		--raised: light-dark(#ffffff, #46525f);
+		--line: light-dark(#d9e0e8, #2f3843);
 		--ink: light-dark(#18212b, #e9eef3);
 		--graphite: light-dark(#566473, #9ba8b5);
 		--blue: light-dark(#0369a1, #62bdf0);
@@ -400,20 +405,19 @@
 		justify-content: center;
 		min-height: 2.75rem;
 		padding: 0 1rem;
-		border: 1px solid var(--line);
+		border: 0;
 		border-radius: 6px;
-		background: none;
+		background: var(--press);
 		font-weight: 600;
 		cursor: pointer;
 	}
 
 	button:hover,
 	.button:hover {
-		background: var(--sheet);
+		background: color-mix(in oklab, var(--press), var(--ink) 7%);
 	}
 
 	.primary {
-		border-color: transparent;
 		background: var(--blue);
 		color: var(--on-blue);
 	}
@@ -431,7 +435,7 @@
 		width: 2.75rem;
 		padding: 0;
 		margin: -0.35rem -0.75rem -0.35rem 0;
-		border: 0;
+		background: none;
 	}
 
 	svg {
@@ -460,9 +464,9 @@
 		width: 100%;
 		min-height: 2.75rem;
 		padding: 0.55rem 0.75rem;
-		border: 1px solid var(--line);
+		border: 0;
 		border-radius: 6px;
-		background: var(--paper);
+		background: var(--sheet);
 		font-weight: 400;
 		resize: vertical;
 	}
@@ -494,7 +498,7 @@
 		grid-template-columns: repeat(3, 1fr);
 		padding: 3px;
 		border-radius: 8px;
-		background: var(--sheet);
+		background: var(--press);
 	}
 
 	.kinds label {
@@ -512,8 +516,7 @@
 	}
 
 	.kinds input:checked + span {
-		background: var(--paper);
-		box-shadow: 0 0 0 1px var(--line);
+		background: var(--raised);
 		color: var(--ink);
 		font-weight: 600;
 	}
@@ -567,7 +570,6 @@
 	.quiet button {
 		min-height: 2rem;
 		padding: 0;
-		border: 0;
 		background: none;
 		color: var(--blue);
 		font-weight: 400;

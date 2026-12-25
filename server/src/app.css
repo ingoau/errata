@@ -2,25 +2,32 @@
 @import '@fontsource-variable/atkinson-hyperlegible-mono';
 
 /*
- * White paper, graphite text, and an editor's two pencils: blue for anything you can act on,
- * red for what is wrong.
+ * White paper on a grey desk, graphite text, and an editor's two pencils: blue for anything you
+ * can act on, red for what is wrong. Things are set apart by shade and space rather than lines.
  */
 :root {
 	color-scheme: light dark;
 	--paper: light-dark(#ffffff, #14181d);
-	--sheet: light-dark(#f2f5f8, #1d232a);
-	--press: light-dark(#e6ecf2, #28303a);
+	--desk: light-dark(#f1f4f7, #0e1115);
+	--sheet: light-dark(#f1f4f7, #1f262e);
+	--press: light-dark(#e3e9ef, #2b343e);
+	--raised: light-dark(#ffffff, #46525f);
 	--line: light-dark(#d9e0e8, #2f3843);
 	--ink: light-dark(#18212b, #e9eef3);
 	--graphite: light-dark(#566473, #9ba8b5);
 	--blue: light-dark(#0369a1, #62bdf0);
-	--blue-wash: light-dark(#e4f2fa, #14303f);
+	--blue-wash: light-dark(#d9ecf8, #143243);
 	--on-blue: light-dark(#ffffff, #06202e);
 	--red: light-dark(#c02632, #ff8a8f);
 	--red-wash: light-dark(#fdecec, #3b1d21);
 	--amber: light-dark(#8f5600, #f0b352);
 	--green: light-dark(#1f7a4a, #63c896);
 
+	/* What fields and ordinary buttons are filled with. The sidebar changes both. */
+	--field: var(--sheet);
+	--button: var(--press);
+
+	--bar: 3.5rem;
 	--sans: 'Atkinson Hyperlegible Next Variable', system-ui, sans-serif;
 	--mono: 'Atkinson Hyperlegible Mono Variable', ui-monospace, monospace;
 	--small: 0.875rem;
@@ -117,15 +124,14 @@ select {
 	width: 100%;
 	min-height: 2.75rem;
 	padding: 0.55rem 0.75rem;
-	border: 1px solid var(--line);
+	border: 0;
 	border-radius: 6px;
-	background: var(--paper);
+	background: var(--field);
 }
 
 input:focus-visible,
 textarea:focus-visible,
 select:focus-visible {
-	border-color: var(--blue);
 	outline-offset: -1px;
 }
 
@@ -155,9 +161,9 @@ input[type='radio'] {
 	gap: 0.45rem;
 	min-height: 2.75rem;
 	padding: 0.4rem 1rem;
-	border: 1px solid var(--line);
+	border: 0;
 	border-radius: 6px;
-	background: var(--paper);
+	background: var(--button);
 	color: var(--ink);
 	font-weight: 600;
 	text-decoration: none;
@@ -166,11 +172,10 @@ input[type='radio'] {
 }
 
 .button:hover {
-	background: var(--sheet);
+	background: color-mix(in oklab, var(--button), var(--ink) 7%);
 }
 
 .button.primary {
-	border-color: transparent;
 	background: var(--blue);
 	color: var(--on-blue);
 }
@@ -189,12 +194,11 @@ input[type='radio'] {
 }
 
 .button.quiet {
-	border-color: transparent;
 	background: none;
 }
 
 .button.quiet:hover {
-	background: var(--sheet);
+	background: var(--press);
 }
 
 .button.icon {
@@ -255,29 +259,46 @@ legend {
 }
 
 .page {
-	max-width: 46rem;
-	margin: 0 auto;
-	padding: 2rem 1.25rem 5rem;
+	max-width: 49.5rem;
+	padding: 1.25rem 1.25rem 5rem;
+}
+
+.page > .back {
+	margin: -0.75rem 0 0.25rem -0.75rem;
 }
 
 .section {
-	padding-top: 2rem;
-	margin-top: 2rem;
-	border-top: 1px solid var(--line);
+	margin-top: 2.75rem;
 }
 
-/* Rows of things with an action on the right, used on the project, people and settings pages. */
-.list {
-	border-top: 1px solid var(--line);
+/* The sidebar's list of notes or projects. */
+.rows {
+	padding: 0 0.5rem 1rem;
 }
 
+.rows a {
+	display: grid;
+	padding: 0.7rem 0.75rem;
+	border-radius: 8px;
+	color: inherit;
+	text-decoration: none;
+}
+
+.rows a:hover {
+	background: color-mix(in oklab, transparent, var(--ink) 5%);
+}
+
+.rows a[aria-current] {
+	background: var(--blue-wash);
+}
+
+/* Things with an action on the right, used on the project, people and settings pages. */
 .list > li {
 	display: flex;
 	align-items: center;
 	justify-content: space-between;
 	gap: 1rem;
-	padding: 0.7rem 0;
-	border-bottom: 1px solid var(--line);
+	padding: 0.6rem 0;
 }
 
 .list > li > :first-child {
@@ -303,6 +324,16 @@ legend {
 
 	.button.icon {
 		width: 2.375rem;
+	}
+}
+
+@media (min-width: 60rem) {
+	.page {
+		padding: 1.75rem 2.5rem 5rem;
+	}
+
+	.page > .back {
+		display: none;
 	}
 }
 

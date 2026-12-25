@@ -55,7 +55,7 @@
 
 <svelte:head><title>Settings – Errata</title></svelte:head>
 
-<main class="page">
+<div class="page">
 	<h1>Settings</h1>
 
 	<section class="section">
@@ -143,8 +143,8 @@
 							<strong>{item.name}</strong>
 							<p class="muted small">
 								{item.canWrite ? 'Read and write' : 'Read only'},
-								{item.projects ? item.projects.join(', ') : 'all projects'}, last used
-								<Time value={item.lastUsedAt} />
+								{item.projects ? item.projects.join(', ') : 'all projects'},
+								{#if item.lastUsedAt}last used <Time value={item.lastUsedAt} />{:else}never used{/if}
 							</p>
 						</div>
 						<button
@@ -166,7 +166,7 @@
 			<p class="muted">For scripts that use the REST API as you.</p>
 		{/if}
 	</section>
-</main>
+</div>
 
 <Modal
 	bind:open={creating}

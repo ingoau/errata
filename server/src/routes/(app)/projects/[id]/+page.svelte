@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Plus } from '@lucide/svelte';
+	import { ArrowLeft, Plus } from '@lucide/svelte';
 	import { goto, refreshAll } from '$app/navigation';
 	import { api } from '#lib/api.ts';
 	import Confirm from '#lib/components/Confirm.svelte';
@@ -25,7 +25,10 @@
 
 <svelte:head><title>{data.project.name} – Errata</title></svelte:head>
 
-<main class="page">
+<div class="page">
+	<a class="button quiet icon back" href="/projects" aria-label="Back to projects">
+		<ArrowLeft size={20} />
+	</a>
 	<h1>{data.project.name}</h1>
 	<p class="muted">
 		Created by {data.project.createdBy}, <Time value={data.project.createdAt} />.
@@ -46,8 +49,8 @@
 						<div>
 							<strong>{device.name}</strong>
 							<p class="muted small">
-								Added by {device.createdBy}, last used
-								<Time value={device.lastSeenAt} />
+								Added by {device.createdBy},
+								{#if device.lastSeenAt}last used <Time value={device.lastSeenAt} />{:else}never used{/if}
 							</p>
 						</div>
 						{#if device.mine}
@@ -71,7 +74,7 @@
 			<button class="button danger" onclick={() => (deleting = true)}>Delete project</button>
 		</section>
 	{/if}
-</main>
+</div>
 
 <Modal
 	bind:open={adding}

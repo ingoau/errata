@@ -4,6 +4,7 @@
 	import { page } from '$app/state';
 	import KindMark from '#lib/components/KindMark.svelte';
 	import NewNote from '#lib/components/NewNote.svelte';
+	import Panes from '#lib/components/Panes.svelte';
 	import Select from '#lib/components/Select.svelte';
 	import StatusMark from '#lib/components/StatusMark.svelte';
 	import Time from '#lib/components/Time.svelte';
@@ -12,7 +13,6 @@
 
 	let { data, children }: LayoutProps = $props();
 
-	const reading = $derived(page.params.id !== undefined);
 	const filtered = $derived(
 		Boolean(data.filter.project || data.filter.kind || data.filter.search || data.filter.device)
 	);
@@ -42,8 +42,8 @@
 	]);
 </script>
 
-<div class={['panes', { reading }]}>
-	<section class="pane list-pane" aria-label="Notes">
+{#snippet side()}
+	<section aria-label="Notes">
 		<div class="filters" hidden={!data.projects.length}>
 			<div class="line">
 				<nav aria-label="Status">
@@ -104,14 +104,14 @@
 		</div>
 
 		{#if data.notes.length}
-			<ol>
+			<ol class="rows">
 				{#each data.notes as note (note.id)}
 					<li>
 						<a
 							href={withFilter({}, `/notes/${note.id}`)}
 							aria-current={String(page.params.id) === String(note.id) ? 'page' : undefined}
 						>
-							<span class="margin"><KindMark kind={note.kind} /></span>
+							<span class="mark"><KindMark kind={note.kind} /></span>
 							<span class="text">
 								<span class="title">{note.title}</span>
 								<span class="meta">
@@ -154,9 +154,9 @@
 			</div>
 		{/if}
 	</section>
+{/snippet}
 
-	<main class="pane note-pane">{@render children()}</main>
-</div>
+<Panes {side} narrow={page.params.id === undefined ? 'side' : 'main'}>{@render children()}</Panes>
 
 <NewNote bind:open={writing} projects={data.projects} project={data.filter.project} />
 
@@ -164,8 +164,7 @@
 	.filters:not([hidden]) {
 		display: grid;
 		gap: 0.6rem;
-		padding: 0.25rem 1.25rem 0.9rem;
-		border-bottom: 1px solid var(--line);
+		padding: 0.25rem 1.25rem 0.75rem;
 	}
 
 	.line {
@@ -227,38 +226,21 @@
 		padding-left: 2.25rem;
 	}
 
-	/* Each note sits beside a ruled margin that holds its mark, like a marked-up proof. */
 	li a {
-		display: grid;
-		grid-template-columns: 3rem minmax(0, 1fr) auto;
-		color: inherit;
-		text-decoration: none;
+		grid-template-columns: 1.25rem minmax(0, 1fr) auto;
+		gap: 0.75rem;
 	}
 
-	li a:hover {
-		background: var(--sheet);
-	}
-
-	li a:focus-visible {
-		outline-offset: -2px;
-	}
-
-	li a[aria-current] {
-		background: var(--blue-wash);
-	}
-
-	.margin {
+	.mark {
 		display: flex;
 		justify-content: center;
-		padding-top: 0.8rem;
-		border-right: 1px solid var(--line);
+		padding-top: 0.15rem;
 	}
 
 	.text {
 		display: grid;
 		align-content: start;
 		gap: 0.15rem;
-		padding: 0.7rem 1rem 0.8rem 0.85rem;
 	}
 
 	.title {
@@ -295,8 +277,6 @@
 	li img {
 		width: 3.25rem;
 		height: 3.25rem;
-		margin: 0.7rem 1.25rem 0.7rem 0;
-		border: 1px solid var(--line);
 		border-radius: 4px;
 		object-fit: cover;
 		object-position: top;
@@ -309,40 +289,12 @@
 		padding: 2rem 1.25rem;
 	}
 
-	.note-pane {
-		display: none;
-	}
-
-	.reading .list-pane {
-		display: none;
-	}
-
-	.reading .note-pane {
-		display: block;
-	}
-
 	@media (min-width: 60rem) {
-		.panes {
-			display: grid;
-			grid-template-columns: 25rem minmax(0, 1fr);
-			height: calc(100dvh - var(--header));
-		}
-
-		.pane,
-		.reading .pane {
-			display: block;
-			overflow-y: auto;
-		}
-
-		.list-pane {
-			border-right: 1px solid var(--line);
-		}
-
 		.filters {
 			position: sticky;
-			top: 0;
+			top: var(--bar);
 			z-index: 1;
-			background: var(--paper);
+			background: var(--desk);
 		}
 	}
 </style>

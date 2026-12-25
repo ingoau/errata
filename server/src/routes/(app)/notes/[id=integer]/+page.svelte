@@ -258,14 +258,14 @@
 
 	.bar {
 		position: sticky;
-		top: var(--header);
+		top: 0;
 		z-index: 2;
 		display: flex;
 		align-items: center;
 		gap: 0.5rem;
-		padding: 0.6rem 1.25rem;
+		height: var(--bar);
+		padding: 0 1.25rem;
 		margin: 0 -1.25rem;
-		border-bottom: 1px solid var(--line);
 		background: var(--paper);
 	}
 
@@ -282,14 +282,14 @@
 		display: flex;
 		padding: 3px;
 		border-radius: 8px;
-		background: var(--sheet);
+		background: var(--press);
 	}
 
 	.bar :global(.status button) {
 		display: flex;
 		align-items: center;
 		gap: 0.4rem;
-		min-height: 2.375rem;
+		min-height: 2.25rem;
 		padding: 0 0.7rem;
 		border: 0;
 		border-radius: 6px;
@@ -301,10 +301,9 @@
 	}
 
 	.bar :global(.status button[data-state='on']) {
-		background: var(--paper);
+		background: var(--raised);
 		color: var(--ink);
 		font-weight: 600;
-		box-shadow: 0 0 0 1px var(--line);
 	}
 
 	header {
@@ -356,8 +355,8 @@
 
 	.timeline {
 		display: grid;
-		gap: 1.1rem;
-		margin-bottom: 1.25rem;
+		gap: 1.4rem;
+		margin-bottom: 1.5rem;
 	}
 
 	.timeline:empty {
@@ -366,9 +365,7 @@
 
 	.timeline li:not(.change) {
 		display: grid;
-		gap: 0.4rem;
-		padding-left: 1rem;
-		border-left: 2px solid var(--line);
+		gap: 0.3rem;
 	}
 
 	.byline {
@@ -382,7 +379,6 @@
 		display: flex;
 		align-items: center;
 		gap: 0.6rem;
-		margin-left: -0.4rem;
 	}
 
 	.link {
@@ -411,7 +407,6 @@
 		}
 
 		.bar {
-			top: 0;
 			padding-inline: 2.5rem;
 			margin-inline: -2.5rem;
 		}

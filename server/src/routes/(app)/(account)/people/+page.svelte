@@ -34,7 +34,7 @@
 
 <svelte:head><title>People – Errata</title></svelte:head>
 
-<main class="page">
+<div class="page">
 	<div class="top">
 		<h1>People</h1>
 		{#if data.canManage}
@@ -98,7 +98,7 @@
 			</ul>
 		</section>
 	{/if}
-</main>
+</div>
 
 <Modal
 	bind:open={inviteOpen}
