@@ -1,0 +1,154 @@
+<script lang="ts">
+	import { Plus } from '@lucide/svelte';
+	import { goto, refreshAll } from '$app/navigation';
+	import { api } from '#lib/api.ts';
+	import Confirm from '#lib/components/Confirm.svelte';
+	import CopyText from '#lib/components/CopyText.svelte';
+	import Modal from '#lib/components/Modal.svelte';
+	import NameForm from '#lib/components/NameForm.svelte';
+	import Time from '#lib/components/Time.svelte';
+	import type { Device } from '#lib/objects.ts';
+	import type { PageProps } from './$types';
+
+	let { data }: PageProps = $props();
+
+	let adding = $state(false);
+	let added = $state<{ device: Device; code: string; qr: string } | null>(null);
+	let revoking = $state<Device | null>(null);
+	let deleting = $state(false);
+
+	async function add(name: string) {
+		added = await api('POST', `projects/${data.project.id}/devices`, { name });
+		await refreshAll();
+	}
+</script>
+
+<svelte:head><title>{data.project.name} – Errata</title></svelte:head>
+
+<main class="page">
+	<h1>{data.project.name}</h1>
+	<p class="muted">
+		Created by {data.project.createdBy}, <Time value={data.project.createdAt} />.
+		<a href="/notes?project={data.project.id}">See its notes</a>
+	</p>
+
+	<section class="section">
+		<div class="top">
+			<h2>Devices</h2>
+			<button class="button primary" onclick={() => (adding = true)}>
+				<Plus size={18} /> Add device
+			</button>
+		</div>
+		{#if data.devices.length}
+			<ul class="list">
+				{#each data.devices as device (device.id)}
+					<li>
+						<div>
+							<strong>{device.name}</strong>
+							<p class="muted small">
+								Added by {device.createdBy}, last used
+								<Time value={device.lastSeenAt} />
+							</p>
+						</div>
+						{#if device.mine}
+							<button class="button danger" onclick={() => (revoking = device)}>Revoke</button>
+						{/if}
+					</li>
+				{/each}
+			</ul>
+		{:else}
+			<p>
+				Add each phone or browser you use this app on. You get a code to scan or paste into the app,
+				and it can then send notes to this project.
+			</p>
+		{/if}
+	</section>
+
+	{#if data.admin}
+		<section class="section stack">
+			<h2>Delete this project</h2>
+			<p>This deletes everybody’s notes in it and disconnects its devices.</p>
+			<button class="button danger" onclick={() => (deleting = true)}>Delete project</button>
+		</section>
+	{/if}
+</main>
+
+<Modal
+	bind:open={adding}
+	sticky={added !== null}
+	title={added ? `Connect ${added.device.name}` : 'Add a device'}
+	onclose={() => (added = null)}
+>
+	{#if added}
+		<div class="connect">
+			<p>On a phone, scan this from the app’s Errata screen.</p>
+			<!-- eslint-disable-next-line svelte/no-at-html-tags (an SVG our own server drew) -->
+			<div class="qr" role="img" aria-label="Connection QR code">{@html added.qr}</div>
+			<p>In a browser or desktop app, paste this instead.</p>
+			<CopyText value={added.code} label="Connection code" />
+			<p class="muted small">
+				This is the only time the code is shown. Anyone who has it can send notes to
+				{data.project.name}, but cannot read anything.
+			</p>
+			<button class="button primary" onclick={() => (adding = false)}>Done</button>
+		</div>
+	{:else}
+		<NameForm
+			label="Device name"
+			hint="So you can tell where a note came from"
+			placeholder="Pixel 8"
+			action="Add device"
+			onsubmit={add}
+		/>
+	{/if}
+</Modal>
+
+<Confirm
+	bind:open={() => revoking !== null, (open) => !open && (revoking = null)}
+	title="Revoke {revoking?.name}?"
+	description="It can no longer send notes. The notes it already sent stay. To use it again, add it as a new device."
+	action="Revoke device"
+	onconfirm={async () => {
+		await api('DELETE', `devices/${revoking!.id}`);
+		await refreshAll();
+	}}
+/>
+<Confirm
+	bind:open={deleting}
+	title="Delete {data.project.name}?"
+	description="All of its notes, comments and files are deleted for everyone. This cannot be undone."
+	action="Delete project"
+	onconfirm={async () => {
+		await api('DELETE', `projects/${data.project.id}`);
+		await goto('/projects');
+		await refreshAll();
+	}}
+/>
+
+<style>
+	.top {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 1rem;
+		margin-bottom: 1rem;
+	}
+
+	h1 {
+		overflow-wrap: anywhere;
+	}
+
+	.connect {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr);
+		gap: 0.9rem;
+	}
+
+	.qr {
+		width: min(15rem, 100%);
+		margin: 0 auto;
+		overflow: hidden;
+		border-radius: 8px;
+		background: #fff;
+	}
+</style>

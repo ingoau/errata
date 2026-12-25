@@ -1,0 +1,21 @@
+# The address people and apps use to reach this server. Passkeys need HTTPS, except on localhost.
+url = "https://errata.example.com"
+
+# port = 3000
+# data_dir = "./data"          # relative to this file
+# max_attachment_mb = 500
+
+[auth]
+mode = "passkey"               # or "oidc"
+
+# Only used when mode = "oidc". Register this redirect URL with your identity provider:
+#   https://errata.example.com/api/auth/callback/oidc
+# [auth.oidc]
+# name = "Authentik"           # shown on the sign-in button
+# issuer = "https://id.example.com"
+# client_id = "errata"
+# client_secret = "..."        # or client_secret_file = "/run/secrets/oidc"
+# admin_group = "errata-admins"
+# groups_claim = "groups"
+# scopes = ["openid", "profile", "email", "offline_access"]
+# recheck_minutes = 15         # how soon someone removed there loses access here
