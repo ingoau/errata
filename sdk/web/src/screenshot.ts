@@ -1,0 +1,67 @@
+/**
+ * Asks the browser for a picture of the current tab. Browsers only allow this shortly after a
+ * click or key press, so call it before awaiting anything.
+ */
+export function requestScreen(): Promise<MediaStream> | null {
+	if (!navigator.mediaDevices?.getDisplayMedia) return null;
+	const options = {
+		video: { displaySurface: 'browser' },
+		audio: false,
+		preferCurrentTab: true,
+		selfBrowserSurface: 'include'
+	};
+	const request = navigator.mediaDevices.getDisplayMedia(options as DisplayMediaStreamOptions);
+	request.catch(() => {}); // Handled in takeScreenshot, but possibly only after a tick.
+	return request;
+}
+
+export async function takeScreenshot(request: Promise<MediaStream> | null): Promise<Blob | null> {
+	const stream = await request?.catch(() => null);
+	const canvas = stream ? await fromStream(stream).catch(() => null) : null;
+	return toBlob(canvas ?? (await fromDom().catch(() => null)));
+}
+
+async function fromStream(stream: MediaStream): Promise<HTMLCanvasElement> {
+	try {
+		const video = document.createElement('video');
+		video.muted = true;
+		video.playsInline = true;
+		video.srcObject = stream;
+		await video.play();
+		// The first frames can still show the page as it was behind the browser's own prompt.
+		await new Promise((resolve) => setTimeout(resolve, 250));
+		const canvas = document.createElement('canvas');
+		canvas.width = video.videoWidth;
+		canvas.height = video.videoHeight;
+		if (!canvas.width) throw new Error('The capture is empty');
+		canvas.getContext('2d')!.drawImage(video, 0, 0);
+		return canvas;
+	} finally {
+		for (const track of stream.getTracks()) track.stop();
+	}
+}
+
+/** Redraws the visible part of the page from the DOM, for when there is no screen capture. */
+async function fromDom(): Promise<HTMLCanvasElement> {
+	const { domToCanvas } = await import('modern-screenshot');
+	const page = document.documentElement;
+	const background = [document.body, page]
+		.map((element) => getComputedStyle(element).backgroundColor)
+		.find((color) => color !== 'rgba(0, 0, 0, 0)' && color !== 'transparent');
+	return domToCanvas(page, {
+		width: innerWidth,
+		height: innerHeight,
+		scale: Math.min(devicePixelRatio, 2),
+		backgroundColor: background ?? '#ffffff',
+		// Shifts the page to its scroll position while fixed elements stay where they are.
+		style: { position: 'relative', top: `${-scrollY}px`, left: `${-scrollX}px`, overflow: 'visible' },
+		filter: (node) => !(node instanceof Element && node.localName === 'errata-dialog'),
+		timeout: 5000
+	});
+}
+
+const toBlob = (canvas: HTMLCanvasElement | null) =>
+	new Promise<Blob | null>((resolve) => {
+		if (canvas) canvas.toBlob(resolve, 'image/webp', 0.92);
+		else resolve(null);
+	});

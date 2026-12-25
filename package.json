@@ -1,0 +1,32 @@
+{
+	"name": "errata-sdk",
+	"version": "0.1.0",
+	"description": "Write developer notes inside your own web app and send them to your Errata server",
+	"type": "module",
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/ingoau/errata.git"
+	},
+	"exports": {
+		".": {
+			"types": "./dist/index.d.ts",
+			"default": "./dist/index.js"
+		}
+	},
+	"files": [
+		"dist"
+	],
+	"scripts": {
+		"build": "vite build --config sdk/web/vite.config.ts && tsc --project sdk/web/tsconfig.json",
+		"prepare": "npm run build",
+		"test": "node --test sdk/web/tests/*.test.ts"
+	},
+	"devDependencies": {
+		"@sveltejs/vite-plugin-svelte": "^7.4.0",
+		"@types/node": "^24.19.5",
+		"modern-screenshot": "^4.7.0",
+		"svelte": "^5.63.0",
+		"typescript": "^6.0.3",
+		"vite": "^8.4.6"
+	}
+}
