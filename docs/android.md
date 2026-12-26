@@ -96,7 +96,7 @@ Errata is off by default until someone turns it on, and `Errata.open()` does not
 2. In your app, turn on Errata and open the note form.
 3. Scan the QR code or paste the connection code, then write and send a note.
 
-While Errata is on, your app appears in Android's share sheet. Share a screen recording to start a new note with it attached, or add it to an open draft.
+While Errata is on, your app appears in Android's share sheet. Share a screen recording to start a new note with it attached, or add it to an open draft. On Android 12 and newer, you can also paste an image into the note.
 
 ## Good to know
 

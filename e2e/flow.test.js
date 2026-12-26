@@ -1,6 +1,13 @@
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
-import { launch, newPerson, screenshot, startErrata, startExample } from './helpers.js';
+import {
+	launch,
+	newPerson,
+	pasteImage,
+	screenshot,
+	startErrata,
+	startExample
+} from './helpers.js';
 
 const PHONE = { width: 390, height: 844 };
 const DESKTOP = { width: 1280, height: 800 };
@@ -143,7 +150,11 @@ test('status and comments in the dashboard', async () => {
 		mimeType: 'application/json',
 		buffer: Buffer.from('{"throttled":true}')
 	});
+	await page.getByLabel('Add a comment').focus();
+	await pasteImage(page);
+	await page.getByRole('button', { name: 'Remove image.png' }).waitFor();
 	await page.getByRole('button', { name: 'Comment', exact: true }).click();
 	await page.getByRole('link', { name: 'trace.json' }).waitFor();
+	await page.getByRole('button', { name: 'View image.png' }).waitFor();
 	await screenshot(page, '10-comment');
 });

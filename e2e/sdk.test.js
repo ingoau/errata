@@ -1,6 +1,15 @@
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
-import { api, claim, launch, newPerson, screenshot, startErrata, startExample } from './helpers.js';
+import {
+	api,
+	claim,
+	launch,
+	newPerson,
+	pasteImage,
+	screenshot,
+	startErrata,
+	startExample
+} from './helpers.js';
 
 /** Answers for the browser's own prompt, which nothing can click in a headless browser. */
 const ACCEPT = '--auto-accept-this-tab-capture';
@@ -57,6 +66,12 @@ async function write({ page, dialog }, text, file) {
 		});
 	}
 	await dialog.getByRole('button', { name: 'Send note' }).click();
+}
+
+/** Pressing the shortcut again does nothing until the form is gone. */
+async function close(dialog) {
+	await dialog.getByRole('button', { name: 'Close' }).last().click();
+	await dialog.waitFor({ state: 'detached' });
 }
 
 async function arrived(title) {
@@ -137,14 +152,13 @@ test('pending notes can be looked at, sent and deleted from the form', async () 
 	const person = await visitor(phone);
 	const { page, context, dialog } = person;
 	const saved = dialog.getByText('Saved in this browser.');
-	const close = dialog.getByRole('button', { name: 'Close' }).last();
 	await context.route(`${errata.url}/**`, (route) => route.abort());
 	await write(person, 'The pause button is hard to hit with wet hands');
 	await saved.waitFor();
-	await close.click();
+	await close(dialog);
 	await write(person, 'Written by mistake', 'hello');
 	await saved.waitFor();
-	await close.click();
+	await close(dialog);
 
 	await page.keyboard.press('Alt+Shift+KeyF');
 	await dialog.getByRole('textbox', { name: 'Note' }).fill('A third one');
@@ -233,7 +247,7 @@ test('pending notes offer to connect again once the device is revoked', async ()
 	for (const text of ['Kept from before', 'Kept as well']) {
 		await write(person, text);
 		await dialog.getByText('Errata retries automatically').waitFor();
-		await dialog.getByRole('button', { name: 'Close' }).last().click();
+		await close(dialog);
 	}
 	await api(owner, 'DELETE', `devices/${devices['Egg timer']}`);
 	await context.unroute(`${errata.url}/**`);
@@ -251,6 +265,19 @@ test('pending notes offer to connect again once the device is revoked', async ()
 	await arrived('Kept from before');
 	await arrived('Kept as well');
 	assert.equal(await queued(page), 0);
+	await context.close();
+});
+
+test('an image pasted into the note is attached', async () => {
+	const { page, context, dialog } = await visitor({}, otherCode);
+	await page.keyboard.press('Alt+Shift+KeyF');
+	await dialog.getByRole('textbox', { name: 'Note' }).fill('Pasted a picture');
+	await pasteImage(page);
+	await dialog.getByRole('button', { name: 'Remove image.png' }).waitFor();
+	await dialog.getByRole('button', { name: 'Send note' }).click();
+	const { note } = await arrived('Pasted a picture');
+	assert.deepEqual(note.attachments.map(({ name, type }) => [name, type]).at(-1), ['image.png', 'image/png']);
+	assert.equal(note.attachments.length, 2);
 	await context.close();
 });
 

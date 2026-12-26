@@ -122,3 +122,5 @@ Merge these directives into your existing headers. No scripts are loaded from th
 While enabled, the SDK keeps the last 1000 console lines, uncaught errors and unhandled rejections in memory as text. While off, it does not wrap `console`.
 
 Notes are saved in the browser before sending. Failed sends retry automatically in the background, when back online, and after a reload while Errata stays on. Pending notes appear in the form, where you can retry or delete them.
+
+To attach files, pick them, paste them into the note or drop them on the form.

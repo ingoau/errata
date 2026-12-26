@@ -3,6 +3,7 @@ package io.github.ingoau.errata
 import android.annotation.TargetApi
 import android.app.Activity
 import android.content.ClipData
+import android.content.ContentResolver
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -410,6 +411,7 @@ internal class NoteActivity : Activity() {
                 setText(body)
                 setSelection(text.length)
                 addTextChangedListener(onChange { body = it; save() })
+                if (Build.VERSION.SDK_INT >= 31) attachPasted(this)
                 if (body.isEmpty()) requestFocus()
             })
             add(message)
@@ -575,6 +577,18 @@ internal class NoteActivity : Activity() {
         val chosen = if (clip == null) listOf(data.data) else List(clip.itemCount) { clip.getItemAt(it).uri }
         addFiles(chosen.filterNotNull())
     }
+
+    /** Images that are pasted into the field, or come from the keyboard, get attached. */
+    @TargetApi(31)
+    private fun attachPasted(field: EditText) =
+        field.setOnReceiveContentListener(arrayOf("image/*", "video/*")) { _, content ->
+            val clip = content.clip
+            // Links can be addresses as well, and are left for the field to insert as text.
+            val pasted = List(clip.itemCount) { clip.getItemAt(it).uri }
+                .filter { it?.scheme == ContentResolver.SCHEME_CONTENT }
+            addFiles(pasted)
+            if (pasted.isEmpty()) content else null
+        }
 
     private fun addFiles(uris: List<Uri>) {
         if (uris.isEmpty()) return

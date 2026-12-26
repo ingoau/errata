@@ -117,6 +117,18 @@ export async function claim(errata, browser, name = 'Ingo') {
 	return person;
 }
 
+/** Copies a picture the way "Copy image" does, then pastes it wherever the cursor is. */
+export async function pasteImage(page) {
+	await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+	await page.evaluate(async () => {
+		const canvas = Object.assign(document.createElement('canvas'), { width: 40, height: 30 });
+		canvas.getContext('2d').fillRect(5, 5, 20, 20);
+		const png = await new Promise((resolve) => canvas.toBlob(resolve));
+		await navigator.clipboard.write([new ClipboardItem({ 'image/png': png })]);
+	});
+	await page.keyboard.press('ControlOrMeta+V');
+}
+
 export async function joinWith({ page }, link, name) {
 	await page.goto(link);
 	if (name) await page.getByLabel('Your name').fill(name);

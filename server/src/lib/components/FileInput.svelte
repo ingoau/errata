@@ -1,8 +1,15 @@
 <script lang="ts">
 	import { Paperclip, X } from '@lucide/svelte';
+	import { on } from 'svelte/events';
 	import { formatSize } from '#lib/api.ts';
 
 	let { files = $bindable() }: { files: File[] } = $props();
+
+	/** Whatever is pasted into the form around this gets attached too, such as a screenshot. */
+	const paste = (label: HTMLElement) =>
+		on(label.closest('form')!, 'paste', ({ clipboardData }) => {
+			files.push(...(clipboardData?.files ?? []));
+		});
 </script>
 
 {#if files.length}
@@ -23,7 +30,7 @@
 		{/each}
 	</ul>
 {/if}
-<label class="button">
+<label class="button" {@attach paste}>
 	<Paperclip size={16} /> Attach files
 	<input
 		class="visually-hidden"
