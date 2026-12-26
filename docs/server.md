@@ -69,6 +69,16 @@ Replace `errata_data` with the volume name from `docker volume ls`.
 git pull && docker compose up -d --build
 ```
 
+## Prebuilt image
+
+Every git tag publishes `ghcr.io/ingoau/errata` with the same tag, for x86-64. To use it instead of building your own, replace `build: .` in `compose.yaml`:
+
+```yaml
+image: ghcr.io/ingoau/errata:latest
+```
+
+Then update with `docker compose pull && docker compose up -d`.
+
 ## Scripts
 
 The REST API is at `/api/v1`. Create an API token on the Settings page, scoped to all or selected projects, with read-only or read-and-write access.
