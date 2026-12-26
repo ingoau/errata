@@ -34,7 +34,18 @@ jobs:
           name: screenshots
           path: e2e/screenshots
           retention-days: 7
-      - run: docker build server
+      - run: docker build --tag errata server
+      # The other tests run next to node_modules, which hides packages missing from the image.
+      - name: Check that MCP asks for a token in the image
+        run: |
+          trap 'docker logs errata' EXIT
+          echo 'url = "http://localhost:3000"' > errata.toml
+          docker run --detach --name errata --publish 3000:3000 \
+            --volume "$PWD/errata.toml:/errata.toml:ro" errata
+          status=$(curl --silent --output /dev/null --write-out '%{http_code}' \
+            --retry 30 --retry-delay 1 --retry-all-errors --request POST http://localhost:3000/mcp)
+          echo "Status: $status"
+          test "$status" = 401
 
   android:
     runs-on: ubuntu-latest

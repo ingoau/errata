@@ -1,6 +1,6 @@
 {
 	"name": "errata-sdk",
-	"version": "0.1.0",
+	"version": "0.1.1",
 	"description": "Write developer notes inside your own web app and send them to your Errata server",
 	"type": "module",
 	"repository": {
