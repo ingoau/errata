@@ -4,6 +4,7 @@
 	import { kindLabel, kinds, type Kind, type Project } from '#lib/objects.ts';
 	import { sendOnEnter } from '#lib/shortcuts.ts';
 	import FileInput from './FileInput.svelte';
+	import KindMark from './KindMark.svelte';
 	import Modal from './Modal.svelte';
 
 	interface Props {
@@ -21,8 +22,19 @@
 	let busy = $state(false);
 	let problem = $state('');
 
+	/** What was written has become a note, so it can go once nobody sees the form any more. */
+	let created = false;
+
+	function clear() {
+		if (!created) return;
+		created = false;
+		body = '';
+		files = [];
+	}
+
 	async function create(event: SubmitEvent) {
 		event.preventDefault();
+		if (busy || !open) return;
 		busy = true;
 		problem = '';
 		try {
@@ -35,9 +47,8 @@
 				attachments
 			});
 			await uploadAll(files, attachments);
+			created = true;
 			open = false;
-			body = '';
-			files = [];
 			await goto(`/notes/${id}`);
 			await refreshAll();
 		} catch (error) {
@@ -48,7 +59,7 @@
 	}
 </script>
 
-<Modal bind:open title="New note">
+<Modal bind:open title="New note" onclose={clear}>
 	<form class="stack" onsubmit={create}>
 		<label class="field wide">
 			<span>Project</span>
@@ -56,19 +67,25 @@
 				{#each projects as item (item.id)}<option value={item.id}>{item.name}</option>{/each}
 			</select>
 		</label>
-		<fieldset>
-			<legend class="visually-hidden">Kind</legend>
+		<div class="segments wide" role="radiogroup" aria-label="Kind">
 			{#each kinds as value (value)}
-				<label><input type="radio" bind:group={kind} {value} /> {kindLabel[value]}</label>
+				<label>
+					<input class="visually-hidden" type="radio" name="kind" bind:group={kind} {value} />
+					<span aria-hidden="true"><KindMark kind={value} size={18} /></span>
+					{kindLabel[value]}
+				</label>
 			{/each}
-		</fieldset>
+		</div>
 		<label class="field wide">
 			<span>Note</span>
-			<textarea required bind:value={body} onkeydown={sendOnEnter}></textarea>
+			<!-- svelte-ignore a11y_autofocus (this opens in order to write something) -->
+			<textarea required autofocus bind:value={body} onkeydown={sendOnEnter}></textarea>
 		</label>
-		<FileInput bind:files />
 		{#if problem}<p class="error" role="alert">{problem}</p>{/if}
-		<button class="button primary" disabled={busy}>{busy ? 'Creating…' : 'Create note'}</button>
+		<div class="row wide">
+			<FileInput bind:files />
+			<button class="button primary" disabled={busy}>{busy ? 'Creating…' : 'Create note'}</button>
+		</div>
 	</form>
 </Modal>
 
@@ -77,19 +94,12 @@
 		width: 100%;
 	}
 
-	fieldset {
-		display: flex;
-		gap: 1.25rem;
-		padding: 0;
-		margin: 0;
-		border: 0;
+	.segments > label {
+		flex: 1;
 	}
 
-	fieldset label {
-		display: flex;
-		align-items: center;
-		gap: 0.45rem;
-		min-height: 2.25rem;
+	.primary {
+		margin-left: auto;
 	}
 
 	textarea {

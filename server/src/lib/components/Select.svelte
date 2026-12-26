@@ -29,7 +29,7 @@
 		<ChevronDown size={16} />
 	</Select.Trigger>
 	<Select.Portal>
-		<Select.Content class="menu fade" sideOffset={4} align="start">
+		<Select.Content class="menu grow" sideOffset={4} align="start">
 			<Select.Viewport>
 				{#each items as item (item.value)}
 					<Select.Item class="menu-item" value={item.value} label={item.label}>
@@ -58,59 +58,19 @@
 			color: var(--graphite);
 		}
 
+		@media (prefers-reduced-motion: no-preference) {
+			.select > svg {
+				transition: rotate 0.18s;
+			}
+		}
+
+		.select[data-state='open'] > svg {
+			rotate: 0.5turn;
+		}
+
 		.select > span {
 			overflow: hidden;
 			text-overflow: ellipsis;
-		}
-
-		.menu {
-			z-index: 30;
-			min-width: max(11rem, var(--bits-select-anchor-width, 0px));
-			max-width: calc(100vw - 1rem);
-			max-height: min(24rem, var(--bits-select-content-available-height, 24rem));
-			padding: 0.3rem;
-			overflow-y: auto;
-			border: 1px solid var(--line);
-			border-radius: 10px;
-			background: var(--paper);
-			box-shadow: 0 6px 24px rgb(0 0 0 / 0.18);
-			outline: none;
-		}
-
-		.menu-item {
-			display: flex;
-			align-items: center;
-			justify-content: space-between;
-			gap: 0.75rem;
-			width: 100%;
-			min-height: 2.5rem;
-			padding: 0.35rem 0.65rem;
-			border: 0;
-			border-radius: 7px;
-			background: none;
-			color: inherit;
-			text-align: left;
-			text-decoration: none;
-			cursor: pointer;
-			outline: none;
-		}
-
-		.menu-item > svg {
-			flex: none;
-		}
-
-		.menu-item[data-highlighted] {
-			background: var(--press);
-		}
-
-		.menu-item.danger {
-			color: var(--red);
-		}
-
-		@media (min-width: 700px) {
-			.menu-item {
-				min-height: 2.125rem;
-			}
 		}
 	}
 </style>

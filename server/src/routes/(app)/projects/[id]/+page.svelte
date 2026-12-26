@@ -89,7 +89,7 @@
 	onclose={() => (added = null)}
 >
 	{#if added}
-		<div class="connect">
+		<div class="stack">
 			<p>On a phone, scan this QR code from Errata inside the app.</p>
 			<!-- eslint-disable-next-line svelte/no-at-html-tags (an SVG our own server drew) -->
 			<div class="qr" role="img" aria-label="Connection QR code">{@html added.qr}</div>
@@ -127,8 +127,8 @@
 	title="Delete {data.project.name}?"
 	description="All notes, comments and attachments in this project will be permanently deleted for everyone."
 	action="Delete project"
-	onconfirm={async () => {
-		await api('DELETE', `projects/${data.project.id}`);
+	onconfirm={() => api('DELETE', `projects/${data.project.id}`)}
+	ondone={async () => {
 		await goto('/projects');
 		await refreshAll();
 	}}
@@ -145,12 +145,6 @@
 
 	h1 {
 		overflow-wrap: anywhere;
-	}
-
-	.connect {
-		display: grid;
-		grid-template-columns: minmax(0, 1fr);
-		gap: 0.9rem;
 	}
 
 	.qr {

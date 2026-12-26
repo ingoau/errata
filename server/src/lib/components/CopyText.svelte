@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Check, Copy } from '@lucide/svelte';
+	import { Copy } from '@lucide/svelte';
 
 	let { value, label, multiline = false }: { value: string; label: string; multiline?: boolean } =
 		$props();
@@ -22,7 +22,14 @@
 <div class="copy">
 	<code bind:this={element} class={{ multiline }} aria-label={label}>{value}</code>
 	<button type="button" class="button" onclick={copy}>
-		{#if copied}<Check size={16} /> Copied{:else}<Copy size={16} /> Copy{/if}
+		<!-- Both take up their space, so that the button stays the same size. -->
+		<span class={{ hidden: copied }}><Copy size={16} /> Copy</span>
+		<span class={{ hidden: !copied }}>
+			<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+				<path class={{ tick: copied }} d="m4 12 5 5L20 6" pathLength="1" />
+			</svg>
+			Copied
+		</span>
 	</button>
 </div>
 
@@ -34,9 +41,34 @@
 		width: 100%;
 	}
 
+	button {
+		display: inline-grid;
+	}
+
+	button > span {
+		display: flex;
+		grid-area: 1 / 1;
+		align-items: center;
+		justify-content: center;
+		gap: 0.45rem;
+	}
+
+	.hidden {
+		visibility: hidden;
+	}
+
+	svg {
+		fill: none;
+		stroke: currentColor;
+		stroke-linecap: round;
+		stroke-linejoin: round;
+		stroke-width: 2;
+	}
+
 	code {
 		flex: 1;
 		min-width: 0;
+		min-height: 2.75rem;
 		padding: 0.6rem 0.75rem;
 		overflow-x: auto;
 		border-radius: 8px;
@@ -47,5 +79,15 @@
 
 	.multiline {
 		white-space: pre;
+	}
+
+	code:not(.multiline) {
+		align-content: center;
+	}
+
+	@media (min-width: 700px) {
+		code {
+			min-height: 2.5rem;
+		}
 	}
 </style>

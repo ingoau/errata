@@ -7,15 +7,15 @@
 
 <svelte:head><title>Projects – Errata</title></svelte:head>
 
-<div class="page">
-	{#if data.projects.length}
-		<p class="muted">Select a project to view its devices.</p>
-	{:else}
+{#if data.projects.length}
+	<div class="unopened"><p>Select a project to view its devices</p></div>
+{:else}
+	<div class="page">
 		<h1>Create your first project</h1>
 		<p>Each project represents an app and holds its devices and notes.</p>
 		<CreateProject />
-	{/if}
-</div>
+	</div>
+{/if}
 
 <style>
 	h1 {

@@ -107,7 +107,8 @@ export async function newPerson(browser, options = {}) {
 
 export async function screenshot(page, name) {
 	await mkdir(shots, { recursive: true });
-	await page.screenshot({ path: join(shots, `${name}.png`) });
+	// Skips to the end of animations, so that nothing is pictured halfway open.
+	await page.screenshot({ path: join(shots, `${name}.png`), animations: 'disabled' });
 }
 
 /** Claims the server and returns the signed-in owner. */

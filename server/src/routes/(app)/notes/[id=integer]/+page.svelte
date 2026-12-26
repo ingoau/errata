@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { ArrowLeft, Ellipsis } from '@lucide/svelte';
 	import { DropdownMenu, ToggleGroup } from 'bits-ui';
-	import { goto, refreshAll } from '$app/navigation';
+	import { afterNavigate, goto, refreshAll } from '$app/navigation';
 	import { page } from '$app/state';
 	import { api, declare, messageOf, uploadAll } from '#lib/api.ts';
 	import Attachments from '#lib/components/Attachments.svelte';
@@ -47,6 +47,10 @@
 		].sort((a, b) => a.at - b.at)
 	);
 
+	/** Whether this note was marked done just now, which is worth seeing the tick being written. */
+	let justDone = $state(false);
+	afterNavigate(() => (justDone = false));
+
 	let problem = $state('');
 	let deleting = $state(false);
 	let commentToDelete = $state<string | null>(null);
@@ -59,8 +63,10 @@
 
 	async function setStatus(status: Status) {
 		problem = '';
+		const wasDone = note.status === 'done';
 		try {
 			await api('PATCH', `notes/${note.id}`, { status });
+			justDone = status === 'done' && !wasDone;
 		} catch (error) {
 			problem = messageOf(error);
 		}
@@ -107,14 +113,14 @@
 	<div class="bar">
 		<a class="button quiet icon back" href={back} aria-label="Back to notes"><ArrowLeft size={20} /></a>
 		<ToggleGroup.Root
-			class="status"
+			class="segments"
 			type="single"
 			aria-label="Status"
 			bind:value={() => note.status, (status) => status && setStatus(status as Status)}
 		>
 			{#each statuses as status, index (status)}
 				<ToggleGroup.Item value={status} title="{statusLabel[status]} ({index + 1})">
-					<StatusMark {status} />
+					<StatusMark {status} written={status === 'done' && justDone} />
 					{statusLabel[status]}
 				</ToggleGroup.Item>
 			{/each}
@@ -125,7 +131,7 @@
 					<Ellipsis size={20} />
 				</DropdownMenu.Trigger>
 				<DropdownMenu.Portal>
-					<DropdownMenu.Content class="menu fade" sideOffset={4} align="end">
+					<DropdownMenu.Content class="menu grow" sideOffset={4} align="end">
 						<DropdownMenu.Item class="menu-item danger" onSelect={() => (deleting = true)}>
 							Delete note
 						</DropdownMenu.Item>
@@ -246,8 +252,8 @@
 	title="Delete note #{note.id}?"
 	description="Its comments, logs and attachments will be permanently deleted."
 	action="Delete note"
-	onconfirm={async () => {
-		await api('DELETE', `notes/${note.id}`);
+	onconfirm={() => api('DELETE', `notes/${note.id}`)}
+	ondone={async () => {
 		await goto(back);
 		await refreshAll();
 	}}
@@ -292,37 +298,9 @@
 		margin-left: -0.75rem;
 	}
 
-	.bar > :global(:last-child:not(.status)) {
+	.bar > :global(:last-child:not(.segments)) {
 		margin-left: auto;
 		margin-right: -0.75rem;
-	}
-
-	.bar :global(.status) {
-		display: flex;
-		padding: 3px;
-		border: 1px solid var(--line);
-		border-radius: 10px;
-	}
-
-	.bar :global(.status button) {
-		display: flex;
-		align-items: center;
-		gap: 0.4rem;
-		min-height: 2.25rem;
-		padding: 0 0.75rem;
-		border: 0;
-		border-radius: 7px;
-		background: none;
-		color: var(--graphite);
-		font-size: 0.875rem;
-		white-space: nowrap;
-		cursor: pointer;
-	}
-
-	.bar :global(.status button[data-state='on']) {
-		background: var(--raised);
-		color: var(--ink);
-		font-weight: 500;
 	}
 
 	header {
@@ -420,7 +398,7 @@
 	}
 
 	@media (max-width: 26rem) {
-		.bar :global(.status button) {
+		.bar :global(.segments button) {
 			padding: 0 0.55rem;
 		}
 	}
@@ -437,10 +415,6 @@
 
 		.bar > .back {
 			display: none;
-		}
-
-		.bar :global(.status button) {
-			min-height: 2rem;
 		}
 	}
 </style>
