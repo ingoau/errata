@@ -69,6 +69,7 @@ internal class NoteActivity : Activity() {
     /** Notes from before that still have to be sent. */
     private var pending = emptyList<PendingNote>()
     private var sendingPending = false
+    private val onSent = Runnable { countAgain() }
 
     /** The pending note that is deleted if its button is pressed once more. */
     private var deleting: String? = null
@@ -100,6 +101,7 @@ internal class NoteActivity : Activity() {
         @Suppress("DEPRECATION") // From Android 15 on this is always the case.
         if (Build.VERSION.SDK_INT >= 30) window.setDecorFitsSystemWindows(false)
         setContentView(frame)
+        Outbox.onSent = onSent
 
         if (state == null) {
             start(intent, fresh = true)
@@ -124,6 +126,12 @@ internal class NoteActivity : Activity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         start(intent, fresh = saved != null)
+    }
+
+    override fun onDestroy() {
+        // The next form may be open already.
+        if (Outbox.onSent === onSent) Outbox.onSent = null
+        super.onDestroy()
     }
 
     override fun finish() {
@@ -179,6 +187,15 @@ internal class NoteActivity : Activity() {
             pending = pendingNow
             show(if (settings.connection == null) Page.CONNECT else Page.WRITE)
             checkConnection()
+        }
+    }
+
+    /** Notes can be sent while the form is open. */
+    private fun countAgain() = Errata.disk.execute {
+        val pendingNow = Outbox.pending(applicationContext)
+        runOnUiThread {
+            pending = pendingNow
+            update()
         }
     }
 
@@ -283,8 +300,12 @@ internal class NoteActivity : Activity() {
         fetchScanner()
         val message = problem("")
         val connect = button("Connect") { connect(code) }
+        val waiting = quiet("")
         update = {
             message.showText(problem)
+            waiting.showText(
+                if (pending.isEmpty()) "" else "${pendingNotes()} will be sent once you connect."
+            )
             connect.isEnabled = !connecting
             connect.text = if (connecting) "Connecting…" else "Connect"
         }
@@ -310,12 +331,11 @@ internal class NoteActivity : Activity() {
                 }
                 add(connect, wide = false)
             })
-            if (pending.isNotEmpty()) {
-                val notes = if (pending.size == 1) "1 pending note" else "${pending.size} pending notes"
-                add(quiet("$notes will be sent once you connect."))
-            }
+            add(waiting)
         })
     }
+
+    private fun pendingNotes() = "${pending.size} pending ${if (pending.size == 1) "note" else "notes"}"
 
     private val scanner by lazy {
         val options = GmsBarcodeScannerOptions.Builder()
@@ -378,18 +398,15 @@ internal class NoteActivity : Activity() {
         val message = problem("")
         val attached = column(0) {}
         val send = button("Send note", primary = true, onClick = ::submit)
-        val waiting = link(
-            "${pending.size} pending",
-            "${pending.size} pending ${if (pending.size == 1) "note" else "notes"}",
-        ) {
+        val waiting = link("") {
             problem = ""
             disconnected = false
             deleting = null
             show(Page.PENDING)
-            changePending {} // Some may have been sent in the meantime.
         }
         update = {
-            waiting.visibility = if (pending.isEmpty()) View.GONE else View.VISIBLE
+            waiting.showText(if (pending.isEmpty()) "" else "${pending.size} pending")
+            waiting.contentDescription = pendingNotes()
             message.showText(problem)
             attached.removeAllViews()
             for (file in files) attached.add(fileRow(file))

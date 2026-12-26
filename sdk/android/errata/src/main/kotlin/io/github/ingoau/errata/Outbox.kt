@@ -31,6 +31,10 @@ internal object Outbox {
     /** Only one note is sent at a time. */
     val network = Executors.newSingleThreadExecutor { Thread(it, "errata-send") }
 
+    /** Tells the open form that a note was sent, which may have happened in the background. */
+    @Volatile
+    var onSent: Runnable? = null
+
     private const val NOTE = "note.json"
     private const val JOB_ID = 0x45727261
 
@@ -127,6 +131,7 @@ internal object Outbox {
             save()
         }
         dir.deleteRecursively()
+        onSent?.run()
     }
 
     /** Checks a connection code and finds out which project it belongs to. */
