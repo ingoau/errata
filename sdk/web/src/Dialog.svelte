@@ -402,16 +402,14 @@
 	}
 
 	dialog {
-		--paper: light-dark(#ffffff, #14181d);
-		--sheet: light-dark(#f1f4f7, #1f262e);
-		--press: light-dark(#e3e9ef, #2b343e);
-		--raised: light-dark(#ffffff, #46525f);
-		--line: light-dark(#d9e0e8, #2f3843);
-		--ink: light-dark(#18212b, #e9eef3);
-		--graphite: light-dark(#566473, #9ba8b5);
-		--blue: light-dark(#0369a1, #62bdf0);
-		--on-blue: light-dark(#ffffff, #06202e);
-		--red: light-dark(#c02632, #ff8a8f);
+		--paper: light-dark(#ffffff, #1a1a1c);
+		--raised: light-dark(#e9e9e6, #38383d);
+		--line: light-dark(#d8d8d4, #36363b);
+		--ink: light-dark(#1c1c1e, #fafaf8);
+		--graphite: light-dark(#65656b, #a9a9af);
+		--accent: #e0322a;
+		--on-accent: #ffffff;
+		--red: light-dark(#c4261d, #ff8078);
 
 		box-sizing: border-box;
 		width: 100%;
@@ -420,7 +418,7 @@
 		padding: 1rem 1.25rem 1.25rem;
 		overflow-y: auto;
 		border: 0;
-		border-radius: 12px;
+		border-radius: 14px;
 		background: var(--paper);
 		box-shadow: 0 12px 48px rgb(0 0 0 / 0.3);
 		color: var(--ink);
@@ -429,11 +427,11 @@
 	}
 
 	dialog::backdrop {
-		background: rgb(10 16 24 / 0.45);
+		background: rgb(0 0 0 / 0.5);
 	}
 
 	dialog.dragging {
-		outline: 3px dashed var(--blue);
+		outline: 3px dashed var(--ink);
 		outline-offset: -8px;
 	}
 
@@ -459,7 +457,7 @@
 	h1 {
 		margin-right: auto;
 		font-size: 1.125rem;
-		font-weight: 700;
+		font-weight: 600;
 	}
 
 	form,
@@ -491,25 +489,26 @@
 		justify-content: center;
 		min-height: 2.75rem;
 		padding: 0 1rem;
-		border: 0;
-		border-radius: 6px;
-		background: var(--press);
-		font-weight: 600;
+		border: 1px solid var(--line);
+		border-radius: 8px;
+		background: none;
+		font-weight: 500;
 		cursor: pointer;
 	}
 
 	button:hover,
 	.button:hover {
-		background: color-mix(in oklab, var(--press), var(--ink) 7%);
+		background: color-mix(in oklab, transparent, var(--ink) 7%);
 	}
 
 	.primary {
-		background: var(--blue);
-		color: var(--on-blue);
+		border-color: transparent;
+		background: var(--accent);
+		color: var(--on-accent);
 	}
 
 	.primary:hover {
-		background: color-mix(in oklab, var(--blue), var(--ink) 14%);
+		background: color-mix(in oklab, var(--accent), black 12%);
 	}
 
 	button:disabled {
@@ -521,7 +520,7 @@
 		width: 2.75rem;
 		padding: 0;
 		margin: -0.35rem -0.75rem -0.35rem 0;
-		background: none;
+		border-color: transparent;
 	}
 
 	svg {
@@ -535,8 +534,13 @@
 	:focus-visible,
 	.button:focus-within,
 	.kinds label:focus-within {
-		outline: 2px solid var(--blue);
+		outline: 2px solid var(--ink);
 		outline-offset: 2px;
+	}
+
+	input:not([type]):focus-visible,
+	textarea:focus-visible {
+		outline-offset: -1px;
 	}
 
 	form > label:not(.check) {
@@ -550,9 +554,9 @@
 		width: 100%;
 		min-height: 2.75rem;
 		padding: 0.55rem 0.75rem;
-		border: 0;
-		border-radius: 6px;
-		background: var(--sheet);
+		border: 1px solid var(--line);
+		border-radius: 8px;
+		background: none;
 		font-weight: 400;
 		resize: vertical;
 	}
@@ -583,13 +587,13 @@
 		display: grid;
 		grid-template-columns: repeat(3, 1fr);
 		padding: 3px;
-		border-radius: 8px;
-		background: var(--press);
+		border: 1px solid var(--line);
+		border-radius: 10px;
 	}
 
 	.kinds label {
 		position: relative;
-		border-radius: 6px;
+		border-radius: 7px;
 		cursor: pointer;
 	}
 
@@ -597,7 +601,7 @@
 		display: grid;
 		place-items: center;
 		min-height: 2.375rem;
-		border-radius: 6px;
+		border-radius: 7px;
 		color: var(--graphite);
 	}
 
@@ -620,7 +624,7 @@
 		width: 1.125rem;
 		height: 1.125rem;
 		margin: 0;
-		accent-color: var(--blue);
+		accent-color: var(--accent);
 	}
 
 	.shot img {
@@ -674,11 +678,10 @@
 		flex: none;
 		min-height: 2rem;
 		padding: 0;
-		background: none;
-		color: var(--blue);
+		border: 0;
 		font-weight: 400;
 		text-decoration: underline;
-		text-underline-offset: 0.18em;
+		text-underline-offset: 0.25em;
 	}
 
 	button.link:hover {

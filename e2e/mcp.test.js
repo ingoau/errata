@@ -100,14 +100,14 @@ test('connecting: paste the address, sign in, approve', async () => {
 	await page.getByText('Test Agent on behalf of Ingo').waitFor();
 	await screenshot(page, '20-authorize');
 
-	const [request] = await Promise.all([
-		page.waitForRequest((request) => request.url().startsWith(provider.redirectUrl)),
-		page.getByRole('button', { name: 'Approve' }).click()
-	]);
+	const landing = (url) => url.href.startsWith(provider.redirectUrl);
+	await page.route(landing, (route) => route.fulfill({ body: 'Connected' }));
+	await page.getByRole('button', { name: 'Approve' }).click();
+	await page.waitForURL(landing);
 	const transport = new StreamableHTTPClientTransport(new URL(`${errata.url}/mcp`), {
 		authProvider: provider
 	});
-	await transport.finishAuth(new URL(request.url()).searchParams);
+	await transport.finishAuth(new URL(page.url()).searchParams);
 	assert.ok(provider.saved.refresh_token, 'it can stay connected');
 	client = await connect(provider);
 	assert.equal(client.getProtocolEra?.() ?? 'modern', 'modern');

@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { FileDown, LoaderCircle, X } from '@lucide/svelte';
+	import { FileDown, LoaderCircle, Trash2, X } from '@lucide/svelte';
 	import { Dialog } from 'bits-ui';
 	import { refreshAll } from '$app/navigation';
 	import { api, formatSize } from '#lib/api.ts';
@@ -19,8 +19,8 @@
 
 {#snippet remove(file: Attachment)}
 	{#if file.mine}
-		<button class="delete small" onclick={() => (toDelete = file)}>
-			Delete<span class="visually-hidden"> {file.name}</span>
+		<button class="button delete" onclick={() => (toDelete = file)}>
+			<Trash2 size={15} /> Delete<span class="visually-hidden"> {file.name}</span>
 		</button>
 	{/if}
 {/snippet}
@@ -46,7 +46,7 @@
 					<!-- svelte-ignore a11y_media_has_caption (a screen recording somebody attached) -->
 					<video src={file.url} controls preload="metadata" playsinline></video>
 				{/if}
-				<figcaption class="small muted">
+				<figcaption>
 					<a href={file.url} download={file.name}>
 						{file.kind === 'screenshot' ? 'Screenshot' : file.name}
 					</a>
@@ -98,7 +98,7 @@
 
 	figure {
 		display: grid;
-		gap: 0.35rem;
+		gap: 0.6rem;
 		max-width: 100%;
 	}
 
@@ -106,7 +106,7 @@
 		padding: 0;
 		overflow: hidden;
 		border: 1px solid var(--line);
-		border-radius: 6px;
+		border-radius: 8px;
 		background: var(--sheet);
 		cursor: zoom-in;
 	}
@@ -117,18 +117,20 @@
 	}
 
 	video {
-		border-radius: 6px;
+		border-radius: 8px;
 		background: #000;
 	}
 
 	figcaption {
 		display: flex;
+		align-items: center;
+		justify-content: space-between;
 		gap: 0.75rem;
+		min-height: 2.25rem;
 	}
 
 	figcaption a {
 		overflow: hidden;
-		color: inherit;
 		text-overflow: ellipsis;
 		white-space: nowrap;
 	}
@@ -146,17 +148,15 @@
 	}
 
 	.delete {
-		padding: 0;
-		border: 0;
-		background: none;
-		color: var(--graphite);
-		text-decoration: underline;
-		cursor: pointer;
+		flex: none;
+		min-height: 2.25rem;
+		padding-block: 0;
+		font-size: 0.875rem;
 	}
 
 	:global {
 		.lightbox-overlay {
-			background: rgb(5 9 14 / 0.88);
+			background: rgb(0 0 0 / 0.88);
 		}
 
 		.lightbox {
@@ -189,7 +189,7 @@
 			height: 2.75rem;
 			border: 0;
 			border-radius: 50%;
-			background: rgb(20 28 36 / 0.85);
+			background: rgb(44 44 48 / 0.85);
 			color: #fff;
 			cursor: pointer;
 		}

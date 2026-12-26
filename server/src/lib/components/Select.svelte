@@ -49,8 +49,13 @@
 		.select {
 			justify-content: space-between;
 			min-width: 0;
-			padding-inline: 0.75rem;
+			padding-inline: 0.8rem;
 			font-weight: 400;
+		}
+
+		.select > svg {
+			flex: none;
+			color: var(--graphite);
 		}
 
 		.select > span {
@@ -66,9 +71,9 @@
 			padding: 0.3rem;
 			overflow-y: auto;
 			border: 1px solid var(--line);
-			border-radius: 8px;
+			border-radius: 10px;
 			background: var(--paper);
-			box-shadow: 0 6px 24px rgb(10 25 40 / 0.16);
+			box-shadow: 0 6px 24px rgb(0 0 0 / 0.18);
 			outline: none;
 		}
 
@@ -81,7 +86,7 @@
 			min-height: 2.5rem;
 			padding: 0.35rem 0.65rem;
 			border: 0;
-			border-radius: 5px;
+			border-radius: 7px;
 			background: none;
 			color: inherit;
 			text-align: left;
@@ -95,7 +100,7 @@
 		}
 
 		.menu-item[data-highlighted] {
-			background: var(--sheet);
+			background: var(--press);
 		}
 
 		.menu-item.danger {

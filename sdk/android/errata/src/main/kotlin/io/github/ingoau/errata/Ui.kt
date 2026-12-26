@@ -28,10 +28,13 @@ internal fun Context.dp(value: Number) = (value.toFloat() * resources.displayMet
 
 internal val medium: Typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
 
-private fun Context.box(fill: Int, radius: Number = 8) = GradientDrawable().apply {
+private fun Context.box(fill: Int, radius: Number = 10) = GradientDrawable().apply {
     setColor(fill)
     cornerRadius = dp(radius).toFloat()
 }
+
+private fun Context.outline(color: Int = R.color.errata_line, width: Number = 1, radius: Number = 10) =
+    box(Color.TRANSPARENT, radius).apply { setStroke(dp(width), getColor(color)) }
 
 private fun Context.ripple(content: GradientDrawable) = RippleDrawable(
     ColorStateList.valueOf(getColor(R.color.errata_graphite) and 0x33FFFFFF), content, box(Color.WHITE)
@@ -97,8 +100,8 @@ internal fun Context.button(label: String, primary: Boolean = false, onClick: ()
         minHeight = dp(48)
         minimumHeight = dp(48)
         setPadding(dp(18), 0, dp(18), 0)
-        setTextColor(getColor(if (primary) R.color.errata_on_blue else R.color.errata_ink))
-        background = ripple(box(getColor(if (primary) R.color.errata_blue else R.color.errata_press)))
+        setTextColor(getColor(if (primary) R.color.errata_on_accent else R.color.errata_ink))
+        background = ripple(if (primary) box(getColor(R.color.errata_accent)) else outline())
         setOnClickListener { onClick() }
     }
 
@@ -111,7 +114,7 @@ internal fun Context.iconButton(icon: Int, description: String, onClick: () -> U
     }
 
 internal fun Context.link(label: String, description: String = label, onClick: () -> Unit) =
-    text(label, 14f, R.color.errata_blue).apply {
+    text(label, 14f).apply {
         typeface = medium
         contentDescription = description
         gravity = Gravity.CENTER_VERTICAL
@@ -139,11 +142,8 @@ internal fun Context.field(hint: String) = EditText(this).apply {
     minimumHeight = dp(48)
     importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO
     background = StateListDrawable().apply {
-        val focused = box(getColor(R.color.errata_sheet)).apply {
-            setStroke(dp(2), getColor(R.color.errata_blue))
-        }
-        addState(intArrayOf(android.R.attr.state_focused), focused)
-        addState(intArrayOf(), box(getColor(R.color.errata_sheet)))
+        addState(intArrayOf(android.R.attr.state_focused), outline(R.color.errata_ink, width = 2))
+        addState(intArrayOf(), outline())
     }
 }
 
@@ -164,7 +164,7 @@ internal fun Context.segments(
     onChoose: (String) -> Unit,
 ) = RadioGroup(this).apply {
     orientation = LinearLayout.HORIZONTAL
-    background = box(getColor(R.color.errata_press), radius = 10)
+    background = outline(radius = 12)
     setPadding(dp(3), dp(3), dp(3), dp(3))
     val states = arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf())
     for ((value, label) in options) {
@@ -183,8 +183,8 @@ internal fun Context.segments(
                 )
             )
             background = StateListDrawable().apply {
-                addState(states[0], box(getColor(R.color.errata_raised)))
-                addState(states[1], ripple(box(Color.TRANSPARENT)))
+                addState(states[0], box(getColor(R.color.errata_raised), radius = 8))
+                addState(states[1], ripple(box(Color.TRANSPARENT, radius = 8)))
             }
             tag = value
         }

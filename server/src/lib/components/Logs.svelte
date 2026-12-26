@@ -70,7 +70,7 @@
 		max-height: 30rem;
 		padding: 0.5rem 0;
 		overflow: auto;
-		border-radius: 6px;
+		border-radius: 8px;
 		background: var(--sheet);
 		font: 0.8125rem/1.55 var(--mono);
 		overscroll-behavior: contain;

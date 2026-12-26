@@ -125,7 +125,6 @@
 	title="Make {promoting?.name} the owner?"
 	description="You’ll become a member. Only {promoting?.name} can make you owner again."
 	action="Make owner"
-	danger={false}
 	onconfirm={async () => {
 		await api('POST', `people/${promoting!.id}/owner`);
 		await refreshAll();

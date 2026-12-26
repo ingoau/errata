@@ -70,7 +70,9 @@
 <div class={['panes', narrow]}>
 	<div class="side" bind:this={sidebar}>
 		<header>
-			<a class="brand" href="/notes">Errata</a>
+			<a class="brand" href="/notes">
+				<img class="logo" src="/icon.svg" alt="" width="28" height="28" /> <span>errata</span>
+			</a>
 			<nav aria-label="Main">
 				<a href="/notes" aria-current={at('/notes') ? 'page' : undefined}>Notes</a>
 				<a href="/projects" aria-current={at('/projects') ? 'page' : undefined}>Projects</a>
@@ -122,17 +124,19 @@
 		z-index: 10;
 		display: flex;
 		align-items: center;
-		gap: 0.9rem;
+		gap: 1.1rem;
 		height: var(--bar);
-		padding: 0 0.6rem 0 1.25rem;
+		padding: 0 0.95rem 0 1.25rem;
 		background: inherit;
 	}
 
 	.brand {
-		color: var(--ink);
+		display: flex;
+		align-items: center;
+		gap: 0.55rem;
 		font-size: 1.125rem;
-		font-weight: 800;
-		letter-spacing: -0.02em;
+		font-weight: 600;
+		letter-spacing: -0.03em;
 		text-decoration: none;
 	}
 
@@ -146,8 +150,8 @@
 		display: flex;
 		align-items: center;
 		min-height: 2.25rem;
-		padding: 0 0.7rem;
-		border-radius: 6px;
+		padding: 0 0.75rem;
+		border-radius: 8px;
 		color: var(--graphite);
 		text-decoration: none;
 	}
@@ -159,7 +163,7 @@
 	nav a[aria-current] {
 		background: var(--press);
 		color: var(--ink);
-		font-weight: 600;
+		font-weight: 500;
 	}
 
 	.who {
@@ -192,10 +196,14 @@
 		gap: 1rem;
 	}
 
-	/* In the sidebar, fields and buttons lie on the background like paper on a desk. */
 	.side {
-		--field: var(--sheet);
 		background: var(--paper);
+	}
+
+	@media (max-width: 22rem) {
+		.brand > span {
+			display: none;
+		}
 	}
 
 	@media (max-width: 59.99rem) {
@@ -218,8 +226,6 @@
 		}
 
 		.side {
-			--field: light-dark(#ffffff, #1f262e);
-			--button: var(--field);
 			background: var(--desk);
 		}
 	}

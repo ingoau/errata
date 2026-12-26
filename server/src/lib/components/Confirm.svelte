@@ -8,7 +8,6 @@
 		description: string;
 		/** What the button does, such as "Delete note". */
 		action: string;
-		danger?: boolean;
 		onconfirm: () => Promise<unknown>;
 	}
 	let {
@@ -16,7 +15,6 @@
 		title,
 		description,
 		action,
-		danger = true,
 		onconfirm
 	}: Props = $props();
 
@@ -49,11 +47,7 @@
 			{#if problem}<p class="error" role="alert">{problem}</p>{/if}
 			<div class="actions">
 				<AlertDialog.Cancel class="button">Cancel</AlertDialog.Cancel>
-				<AlertDialog.Action
-					class={['button primary', danger && 'danger']}
-					disabled={busy}
-					onclick={confirm}
-				>
+				<AlertDialog.Action class="button primary" disabled={busy} onclick={confirm}>
 					{action}
 				</AlertDialog.Action>
 			</div>

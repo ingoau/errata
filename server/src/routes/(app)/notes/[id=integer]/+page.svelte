@@ -140,7 +140,7 @@
 		<span class="mark"><KindMark kind={note.kind} size={28} /></span>
 		<div>
 			<h1>{note.title}</h1>
-			<p class="muted small">
+			<p class="muted">
 				#{note.id} in {note.projectName}, <Time value={note.createdAt} /> by {note.author}{note.device
 					? ` on ${note.device}`
 					: ''}
@@ -162,6 +162,8 @@
 						<dd>
 							{#if /^https?:\/\//.test(value)}
 								<a href={value} target="_blank" rel="noreferrer">{value}</a>
+							{:else if label === 'Git commit'}
+								<code>{value}</code>
 							{:else}
 								{value}
 							{/if}
@@ -299,8 +301,8 @@
 	.bar :global(.status) {
 		display: flex;
 		padding: 3px;
-		border-radius: 8px;
-		background: var(--press);
+		border: 1px solid var(--line);
+		border-radius: 10px;
 	}
 
 	.bar :global(.status button) {
@@ -308,12 +310,12 @@
 		align-items: center;
 		gap: 0.4rem;
 		min-height: 2.25rem;
-		padding: 0 0.7rem;
+		padding: 0 0.75rem;
 		border: 0;
-		border-radius: 6px;
+		border-radius: 7px;
 		background: none;
 		color: var(--graphite);
-		font-size: var(--small);
+		font-size: 0.875rem;
 		white-space: nowrap;
 		cursor: pointer;
 	}
@@ -321,12 +323,16 @@
 	.bar :global(.status button[data-state='on']) {
 		background: var(--raised);
 		color: var(--ink);
-		font-weight: 600;
+		font-weight: 500;
 	}
 
 	header {
 		display: flex;
-		gap: 0.85rem;
+		gap: 0.75rem;
+	}
+
+	header p {
+		font-size: 0.875rem;
 	}
 
 	header h1 {
@@ -340,6 +346,7 @@
 
 	.body {
 		max-width: 42rem;
+		font-size: 1rem;
 		overflow-wrap: anywhere;
 		white-space: pre-wrap;
 	}
@@ -367,7 +374,7 @@
 		max-height: 24rem;
 		padding: 0.75rem 0.9rem;
 		overflow: auto;
-		border-radius: 6px;
+		border-radius: 8px;
 		background: var(--sheet);
 	}
 

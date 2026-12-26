@@ -1,39 +1,32 @@
-@import '@fontsource-variable/atkinson-hyperlegible-next';
-@import '@fontsource-variable/atkinson-hyperlegible-mono';
+@import '@fontsource-variable/geist';
+@import '@fontsource-variable/geist-mono';
 
 /*
- * White paper on a grey desk, graphite text, and an editor's two pencils: blue for anything you
- * can act on, red for what is wrong. Things are set apart by shade and space rather than lines.
+ * Black on white or white on black, and an editor's red pen for the one thing to press. Controls
+ * have an outline. Everything else is set apart by shade and space.
  */
 :root {
 	color-scheme: light dark;
-	--paper: light-dark(#ffffff, #14181d);
-	--desk: light-dark(#f1f4f7, #0e1115);
-	--sheet: light-dark(#f1f4f7, #1f262e);
-	--press: light-dark(#e3e9ef, #2b343e);
-	--raised: light-dark(#ffffff, #46525f);
-	--line: light-dark(#d9e0e8, #2f3843);
-	--ink: light-dark(#18212b, #e9eef3);
-	--graphite: light-dark(#566473, #9ba8b5);
-	--blue: light-dark(#0369a1, #62bdf0);
-	--blue-wash: light-dark(#d9ecf8, #143243);
-	--on-blue: light-dark(#ffffff, #06202e);
-	--red: light-dark(#c02632, #ff8a8f);
-	--red-wash: light-dark(#fdecec, #3b1d21);
-	--amber: light-dark(#8f5600, #f0b352);
-	--green: light-dark(#1f7a4a, #63c896);
+	--paper: light-dark(#ffffff, #1a1a1c);
+	--desk: light-dark(#f6f6f4, #131314);
+	--sheet: light-dark(#f4f4f2, #232326);
+	--press: light-dark(#e9e9e6, #2c2c30);
+	--raised: light-dark(#e9e9e6, #38383d);
+	--line: light-dark(#d8d8d4, #36363b);
+	--edge: light-dark(rgb(0 0 0 / 0.12), transparent); /* Around white pictures on white. */
+	--ink: light-dark(#1c1c1e, #fafaf8);
+	--graphite: light-dark(#65656b, #a9a9af);
+	--accent: #e0322a;
+	--on-accent: #ffffff;
+	--red: light-dark(#c4261d, #ff8078);
+	--red-wash: light-dark(#fdecea, #3a1d1c);
+	--amber: light-dark(#8f5600, #f0b03f);
+	--green: light-dark(#1f7a4a, #5cc98a);
+	--bar: 4rem;
+	--sans: 'Geist Variable', system-ui, sans-serif;
+	--mono: 'Geist Mono Variable', ui-monospace, monospace;
+	--small: 0.8125rem;
 
-	/* What fields and ordinary buttons are filled with. The sidebar changes both. */
-	--field: var(--sheet);
-	--button: var(--press);
-
-	--bar: 3.5rem;
-	--sans: 'Atkinson Hyperlegible Next Variable', system-ui, sans-serif;
-	--mono: 'Atkinson Hyperlegible Mono Variable', ui-monospace, monospace;
-	--small: 0.875rem;
-	--large: 1.25rem;
-
-	font: 400 1rem/1.5 var(--sans);
 	color: var(--ink);
 	background: var(--paper);
 	-webkit-text-size-adjust: 100%;
@@ -43,6 +36,10 @@
 *::before,
 *::after {
 	box-sizing: border-box;
+}
+
+body {
+	font: 400 0.9375rem/1.5 var(--sans);
 }
 
 body,
@@ -68,18 +65,19 @@ ol {
 h1,
 h2,
 h3 {
-	font-weight: 700;
+	font-weight: 600;
 	line-height: 1.25;
+	letter-spacing: -0.01em;
 	text-wrap: balance;
 }
 
 h1 {
 	font-size: 1.625rem;
-	letter-spacing: -0.01em;
+	letter-spacing: -0.02em;
 }
 
 h2 {
-	font-size: 1.125rem;
+	font-size: 1.0625rem;
 }
 
 h3 {
@@ -87,15 +85,16 @@ h3 {
 }
 
 a {
-	color: var(--blue);
-	text-underline-offset: 0.18em;
+	color: inherit;
+	text-decoration-color: color-mix(in oklab, currentColor, transparent 45%);
 	text-decoration-thickness: 1px;
+	text-underline-offset: 0.25em;
 }
 
 code,
 pre {
 	font-family: var(--mono);
-	font-size: 0.875em;
+	font-size: 0.93em;
 }
 
 kbd {
@@ -114,7 +113,7 @@ svg {
 }
 
 :focus-visible {
-	outline: 2px solid var(--blue);
+	outline: 2px solid var(--ink);
 	outline-offset: 2px;
 }
 
@@ -131,10 +130,11 @@ textarea,
 select {
 	width: 100%;
 	min-height: 2.75rem;
-	padding: 0.55rem 0.75rem;
-	border: 0;
-	border-radius: 6px;
-	background: var(--field);
+	padding: 0.5rem 0.8rem;
+	border: 1px solid var(--line);
+	border-radius: 8px;
+	background: none;
+	font-size: 1rem; /* Any smaller and iPhones zoom in on what is being typed. */
 }
 
 input:focus-visible,
@@ -159,7 +159,7 @@ input[type='radio'] {
 	width: 1.125rem;
 	height: 1.125rem;
 	margin: 0;
-	accent-color: var(--blue);
+	accent-color: var(--accent);
 }
 
 .button {
@@ -168,45 +168,37 @@ input[type='radio'] {
 	justify-content: center;
 	gap: 0.45rem;
 	min-height: 2.75rem;
-	padding: 0.4rem 1rem;
-	border: 0;
-	border-radius: 6px;
-	background: var(--button);
+	padding: 0.4rem 0.9rem;
+	border: 1px solid var(--line);
+	border-radius: 8px;
+	background: none;
 	color: var(--ink);
-	font-weight: 600;
+	font-weight: 500;
 	text-decoration: none;
 	cursor: pointer;
 	white-space: nowrap;
 }
 
 .button:hover {
-	background: color-mix(in oklab, var(--button), var(--ink) 7%);
+	background: color-mix(in oklab, transparent, var(--ink) 7%);
 }
 
 .button.primary {
-	background: var(--blue);
-	color: var(--on-blue);
+	border-color: transparent;
+	background: var(--accent);
+	color: var(--on-accent);
 }
 
 .button.primary:hover {
-	background: color-mix(in oklab, var(--blue), var(--ink) 14%);
+	background: color-mix(in oklab, var(--accent), black 12%);
 }
 
 .button.danger {
 	color: var(--red);
 }
 
-.button.danger.primary {
-	background: var(--red);
-	color: var(--paper);
-}
-
 .button.quiet {
-	background: none;
-}
-
-.button.quiet:hover {
-	background: var(--press);
+	border-color: transparent;
 }
 
 .button.icon {
@@ -227,7 +219,13 @@ input[type='radio'] {
 .field > span,
 .field > label,
 legend {
-	font-weight: 600;
+	font-weight: 500;
+}
+
+.logo {
+	border-radius: 22%;
+	outline: 1px solid var(--edge);
+	outline-offset: -1px;
 }
 
 .muted {
@@ -281,13 +279,15 @@ legend {
 
 /* The sidebar's list of notes or projects. */
 .rows {
+	display: grid;
+	gap: 2px;
 	padding: 0 0.5rem 1rem;
 }
 
 .rows a {
 	display: grid;
-	padding: 0.7rem 0.75rem;
-	border-radius: 8px;
+	padding: 0.75rem;
+	border-radius: 10px;
 	color: inherit;
 	text-decoration: none;
 }
@@ -297,7 +297,7 @@ legend {
 }
 
 .rows a[aria-current] {
-	background: var(--blue-wash);
+	background: var(--press);
 }
 
 /* Things with an action on the right, used on the project, people and settings pages. */
@@ -327,11 +327,17 @@ legend {
 	.button,
 	input:not([type='checkbox'], [type='radio'], [type='file']),
 	select {
-		min-height: 2.375rem;
+		min-height: 2.5rem;
+	}
+
+	input:not([type='checkbox'], [type='radio'], [type='file']),
+	textarea,
+	select {
+		font-size: inherit;
 	}
 
 	.button.icon {
-		width: 2.375rem;
+		width: 2.5rem;
 	}
 }
 

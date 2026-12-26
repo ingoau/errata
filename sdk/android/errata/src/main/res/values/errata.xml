@@ -3,21 +3,19 @@
     <string name="errata_title" translatable="false">Errata note</string>
 
     <color name="errata_paper">#FFFFFF</color>
-    <color name="errata_sheet">#F1F4F7</color>
-    <color name="errata_press">#E3E9EF</color>
-    <color name="errata_raised">#FFFFFF</color>
-    <color name="errata_line">#D9E0E8</color>
-    <color name="errata_ink">#18212B</color>
-    <color name="errata_graphite">#566473</color>
-    <color name="errata_blue">#0369A1</color>
-    <color name="errata_on_blue">#FFFFFF</color>
-    <color name="errata_red">#C02632</color>
+    <color name="errata_raised">#E9E9E6</color>
+    <color name="errata_line">#D8D8D4</color>
+    <color name="errata_ink">#1C1C1E</color>
+    <color name="errata_graphite">#65656B</color>
+    <color name="errata_accent">#E0322A</color>
+    <color name="errata_on_accent">#FFFFFF</color>
+    <color name="errata_red">#C4261D</color>
     <bool name="errata_light">true</bool>
 
     <style name="Errata" parent="@android:style/Theme.Material.Light.NoActionBar">
         <item name="android:windowBackground">@color/errata_paper</item>
-        <item name="android:colorAccent">@color/errata_blue</item>
-        <item name="android:colorControlActivated">@color/errata_blue</item>
+        <item name="android:colorAccent">@color/errata_accent</item>
+        <item name="android:colorControlActivated">@color/errata_accent</item>
         <item name="android:textColorPrimary">@color/errata_ink</item>
         <item name="android:textColorHint">@color/errata_graphite</item>
         <item name="android:statusBarColor">@color/errata_paper</item>

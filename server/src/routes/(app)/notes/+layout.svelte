@@ -89,7 +89,7 @@
 					onchange={(kind) => apply({ kind })}
 				/>
 				<button
-					class="button icon new"
+					class="button primary icon new"
 					aria-label="New note"
 					title="New note (N)"
 					disabled={!data.projects.length}
@@ -180,8 +180,8 @@
 <style>
 	.filters:not([hidden]) {
 		display: grid;
-		gap: 0.6rem;
-		padding: 0.25rem 1.25rem 0.75rem;
+		gap: 0.5rem;
+		padding: 0 1.25rem 0.875rem;
 	}
 
 	.line {
@@ -196,6 +196,7 @@
 
 	.line > .new {
 		flex: none;
+		width: 2.75rem;
 	}
 
 	nav {
@@ -217,7 +218,7 @@
 
 	nav a[aria-current] {
 		color: var(--ink);
-		font-weight: 700;
+		font-weight: 600;
 	}
 
 	.count {
@@ -233,20 +234,20 @@
 	.search > :global(svg) {
 		position: absolute;
 		top: 50%;
-		left: 0.75rem;
+		left: 0.9rem;
 		translate: 0 -50%;
 		color: var(--graphite);
 		pointer-events: none;
 	}
 
 	.search input {
-		padding-left: 2.25rem;
+		padding-left: 2.4rem;
 	}
 
 	li a {
 		grid-template-columns: 1.25rem minmax(0, 1fr) auto;
 		gap: 0.75rem;
-		scroll-margin-block: 13.5rem 0.5rem; /* Clear of the filters above the list. */
+		scroll-margin-block: 14rem 0.5rem; /* Clear of the filters above the list. */
 	}
 
 	.mark {
@@ -258,15 +259,15 @@
 	.text {
 		display: grid;
 		align-content: start;
-		gap: 0.15rem;
+		gap: 0.2rem;
 	}
 
 	.title {
 		display: -webkit-box;
 		overflow: hidden;
 		overflow-wrap: anywhere;
-		font-weight: 600;
-		line-height: 1.35;
+		font-weight: 500;
+		line-height: 1.4;
 		-webkit-box-orient: vertical;
 		-webkit-line-clamp: 2;
 		line-clamp: 2;
@@ -295,7 +296,9 @@
 	li img {
 		width: 3.25rem;
 		height: 3.25rem;
-		border-radius: 4px;
+		border-radius: 7px;
+		outline: 1px solid var(--edge);
+		outline-offset: -1px;
 		object-fit: cover;
 		object-position: top;
 	}
@@ -308,6 +311,10 @@
 	}
 
 	@media (min-width: 60rem) {
+		nav a {
+			min-height: 2.25rem;
+		}
+
 		.filters {
 			position: sticky;
 			top: var(--bar);

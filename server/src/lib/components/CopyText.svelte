@@ -39,7 +39,7 @@
 		min-width: 0;
 		padding: 0.6rem 0.75rem;
 		overflow-x: auto;
-		border-radius: 6px;
+		border-radius: 8px;
 		background: var(--sheet);
 		white-space: nowrap;
 		user-select: all;

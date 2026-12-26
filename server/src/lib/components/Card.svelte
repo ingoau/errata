@@ -8,7 +8,7 @@
 
 <!-- The small centred page used wherever nobody is signed in yet. -->
 <main>
-	<p class="brand"><img src="/icon.svg" alt="" width="28" height="28" /> Errata</p>
+	<p class="brand"><img class="logo" src="/icon.svg" alt="" width="32" height="32" /> errata</p>
 	<h1>{title}</h1>
 	{@render children()}
 </main>
@@ -28,7 +28,8 @@
 		align-items: center;
 		gap: 0.6rem;
 		margin-bottom: 0.75rem;
-		font-weight: 800;
-		letter-spacing: -0.02em;
+		font-size: 1.25rem;
+		font-weight: 600;
+		letter-spacing: -0.03em;
 	}
 </style>

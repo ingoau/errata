@@ -13,7 +13,6 @@
 </script>
 
 <svg
-	class={kind}
 	width={size}
 	height={size}
 	viewBox="0 0 24 24"
@@ -32,13 +31,5 @@
 	svg {
 		flex: none;
 		color: var(--graphite);
-	}
-
-	.bug {
-		color: var(--red);
-	}
-
-	.idea {
-		color: var(--blue);
 	}
 </style>

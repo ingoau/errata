@@ -44,7 +44,7 @@
 			position: fixed;
 			inset: 0;
 			z-index: 20;
-			background: rgb(10 16 24 / 0.5);
+			background: rgb(0 0 0 / 0.55);
 		}
 
 		.modal {
@@ -66,7 +66,8 @@
 			gap: 1rem;
 			margin: 0 -0.6rem 0.75rem 0;
 			font-size: 1.125rem;
-			font-weight: 700;
+			font-weight: 600;
+			letter-spacing: -0.01em;
 		}
 
 		.modal-description {
@@ -80,7 +81,7 @@
 				max-width: calc(100vw - 2rem);
 				max-height: 80vh;
 				padding: 1.25rem 1.5rem 1.5rem;
-				border-radius: 10px;
+				border-radius: 14px;
 				translate: -50% 0;
 			}
 		}

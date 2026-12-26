@@ -59,7 +59,7 @@
 	}
 
 	label:focus-within {
-		outline: 2px solid var(--blue);
+		outline: 2px solid var(--ink);
 		outline-offset: 2px;
 	}
 </style>
