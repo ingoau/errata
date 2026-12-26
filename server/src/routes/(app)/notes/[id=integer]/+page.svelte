@@ -225,7 +225,6 @@
 			<label class="visually-hidden" for="comment">Add a comment</label>
 			<textarea
 				id="comment"
-				rows="3"
 				placeholder="Add a comment"
 				bind:this={commentField}
 				bind:value={body}

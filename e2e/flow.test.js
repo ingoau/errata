@@ -144,6 +144,8 @@ test('status and comments in the dashboard', async () => {
 	await page.goto(`${errata.url}/notes/1`);
 	await page.getByRole('radio', { name: 'In progress' }).click();
 	await page.getByText('Ingo marked this in progress').waitFor();
+	const { height } = await page.getByLabel('Add a comment').boundingBox();
+	assert.ok(height > 80, 'there is room for a few lines before typing');
 	await page.getByLabel('Add a comment').fill('Probably setInterval being throttled.');
 	await page.locator('form input[type=file]').setInputFiles({
 		name: 'trace.json',

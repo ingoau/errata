@@ -64,7 +64,7 @@
 		</fieldset>
 		<label class="field wide">
 			<span>Note</span>
-			<textarea rows="5" required bind:value={body} onkeydown={sendOnEnter}></textarea>
+			<textarea required bind:value={body} onkeydown={sendOnEnter}></textarea>
 		</label>
 		<FileInput bind:files />
 		{#if problem}<p class="error" role="alert">{problem}</p>{/if}
@@ -90,5 +90,9 @@
 		align-items: center;
 		gap: 0.45rem;
 		min-height: 2.25rem;
+	}
+
+	textarea {
+		--rows: 5;
 	}
 </style>

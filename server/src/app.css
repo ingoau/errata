@@ -149,7 +149,9 @@ select:focus-visible {
 }
 
 textarea {
+	--rows: 3;
 	display: block;
+	min-height: calc(var(--rows) * 1lh + 1rem + 2px);
 	resize: vertical;
 	field-sizing: content;
 }
