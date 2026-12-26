@@ -18,8 +18,6 @@ If your package manager blocks git dependencies or build scripts:
 
 The package name is `errata-sdk`. Your lockfile pins the commit; run the install command again to update.
 
-While the repository is private, every machine that installs dependencies (including CI and hosting) needs repository access. npm writes an SSH URL to the lockfile, so configure a deploy key.
-
 ## 2. Add it to the app
 
 Create `src/errata.js`. Nothing is loaded while Errata is switched off.

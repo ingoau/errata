@@ -12,8 +12,6 @@ dependencyResolutionManagement {
         google()
         mavenCentral()
         maven("https://jitpack.io") {
-            // Only needed while the repository is private. See below.
-            credentials.username = providers.gradleProperty("jitpackToken").getOrElse("")
             content { includeGroup("com.github.ingoau") }
         }
     }
@@ -28,7 +26,7 @@ dependencies {
 }
 ```
 
-**While the repository is private**, JitPack requires a paid plan and your JitPack access token set as `jitpackToken` in `~/.gradle/gradle.properties`. Otherwise, publish to Maven Local instead:
+To build it yourself instead, publish it to Maven Local:
 
 ```sh
 git clone https://github.com/ingoau/errata
