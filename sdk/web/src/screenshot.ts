@@ -22,14 +22,24 @@ export async function takeScreenshot(request: Promise<MediaStream> | null): Prom
 }
 
 async function fromStream(stream: MediaStream): Promise<HTMLCanvasElement> {
+	// Browsers may not deliver a single frame while nothing on the page changes, so change a pixel.
+	const pixel = document.createElement('div');
+	pixel.style.cssText = 'position: fixed; top: 0; left: 0; width: 1px; height: 1px';
+	document.documentElement.append(pixel);
+	pixel.animate({ background: ['#00000003', '#00000008'] }, { duration: 200, iterations: Infinity });
 	try {
 		const video = document.createElement('video');
 		video.muted = true;
 		video.playsInline = true;
 		video.srcObject = stream;
-		await video.play();
+		await Promise.race([
+			video.play(),
+			wait(3000).then(() => {
+				throw new Error('No frame arrived');
+			})
+		]);
 		// The first frames can still show the page as it was behind the browser's own prompt.
-		await new Promise((resolve) => setTimeout(resolve, 250));
+		await wait(250);
 		const canvas = document.createElement('canvas');
 		canvas.width = video.videoWidth;
 		canvas.height = video.videoHeight;
@@ -37,9 +47,12 @@ async function fromStream(stream: MediaStream): Promise<HTMLCanvasElement> {
 		canvas.getContext('2d')!.drawImage(video, 0, 0);
 		return canvas;
 	} finally {
+		pixel.remove();
 		for (const track of stream.getTracks()) track.stop();
 	}
 }
+
+const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /** The library that draws the page. Only needed when there is no screen capture. */
 export const loadPainter = () => import('modern-screenshot');

@@ -147,6 +147,17 @@ test('the form opens even if the app was offline before it was ever used', async
 	await context.close();
 });
 
+test('the form opens even if the browser never delivers a picture', async () => {
+	const person = await visitor();
+	const { page, context, dialog } = person;
+	await page.evaluate(() => (HTMLMediaElement.prototype.play = () => new Promise(() => {})));
+	await write(person, 'No frames');
+	await dialog.getByText('Sent').waitFor();
+	const { note } = await arrived('No frames');
+	assert.deepEqual(note.attachments.map(({ kind }) => kind), ['screenshot'], 'drawn instead');
+	await context.close();
+});
+
 test('pending notes can be looked at, sent and deleted from the form', async () => {
 	const phone = { viewport: { width: 360, height: 640 }, hasTouch: true, isMobile: true };
 	const person = await visitor(phone);
