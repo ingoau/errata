@@ -127,8 +127,8 @@
 	title="Delete {data.project.name}?"
 	description="All notes, comments and attachments in this project will be permanently deleted for everyone."
 	action="Delete project"
-	onconfirm={async () => {
-		await api('DELETE', `projects/${data.project.id}`);
+	onconfirm={() => api('DELETE', `projects/${data.project.id}`)}
+	ondone={async () => {
 		await goto('/projects');
 		await refreshAll();
 	}}

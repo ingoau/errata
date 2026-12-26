@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { X } from '@lucide/svelte';
 	import { Dialog } from 'bits-ui';
-	import type { Snippet } from 'svelte';
+	import { untrack, type Snippet } from 'svelte';
 
 	interface Props {
 		open: boolean;
@@ -10,6 +10,7 @@
 		children: Snippet;
 		/** Set when closing by accident would lose something that is only shown once. */
 		sticky?: boolean;
+		/** Called once this is out of sight, or opened again before it was. */
 		onclose?: () => void;
 	}
 	let {
@@ -23,6 +24,17 @@
 
 	let content = $state<HTMLElement | null>(null);
 
+	let used = false;
+	function closed() {
+		used = false;
+		onclose?.();
+	}
+	$effect.pre(() => {
+		if (!open) return;
+		if (used) untrack(closed);
+		used = true;
+	});
+
 	/** Starts at the field to fill in, if there is one, instead of at the button that closes this. */
 	function focusField(event: Event) {
 		const field = content?.querySelector<HTMLElement>('[autofocus]');
@@ -32,7 +44,7 @@
 	}
 </script>
 
-<Dialog.Root bind:open onOpenChangeComplete={(isOpen) => !isOpen && onclose?.()}>
+<Dialog.Root bind:open onOpenChangeComplete={(isOpen) => !isOpen && closed()}>
 	<Dialog.Portal>
 		<Dialog.Overlay class="modal-overlay fade" />
 		<Dialog.Content

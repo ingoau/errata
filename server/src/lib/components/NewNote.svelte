@@ -22,8 +22,19 @@
 	let busy = $state(false);
 	let problem = $state('');
 
+	/** What was written has become a note, so it can go once nobody sees the form any more. */
+	let created = false;
+
+	function clear() {
+		if (!created) return;
+		created = false;
+		body = '';
+		files = [];
+	}
+
 	async function create(event: SubmitEvent) {
 		event.preventDefault();
+		if (busy || !open) return;
 		busy = true;
 		problem = '';
 		try {
@@ -36,9 +47,8 @@
 				attachments
 			});
 			await uploadAll(files, attachments);
+			created = true;
 			open = false;
-			body = '';
-			files = [];
 			await goto(`/notes/${id}`);
 			await refreshAll();
 		} catch (error) {
@@ -49,7 +59,7 @@
 	}
 </script>
 
-<Modal bind:open title="New note">
+<Modal bind:open title="New note" onclose={clear}>
 	<form class="stack" onsubmit={create}>
 		<label class="field wide">
 			<span>Project</span>
@@ -85,7 +95,6 @@
 	}
 
 	.segments > label {
-		position: relative;
 		flex: 1;
 	}
 

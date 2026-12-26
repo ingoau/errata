@@ -305,7 +305,7 @@ test('a draft survives closing the form', async () => {
 });
 
 test('the form shrinks away, and only when it is meant to', async () => {
-	const { page, context, dialog } = await visitor();
+	const { page, context, problems, dialog } = await visitor();
 	const note = dialog.getByRole('textbox', { name: 'Note' });
 	await page.keyboard.press('Alt+Shift+KeyF');
 	await note.waitFor();
@@ -317,21 +317,31 @@ test('the form shrinks away, and only when it is meant to', async () => {
 	});
 	// Browsers send this when the file picker is closed without choosing anything.
 	await dialog.locator('input[type=file]').dispatchEvent('cancel', { bubbles: true });
+	assert.equal(await dialog.locator('dialog.closing').count(), 0);
 	await note.fill('Still here');
-	assert.deepEqual(await page.evaluate(() => window.animated), []);
 	await page.keyboard.press('Escape');
 	await dialog.waitFor({ state: 'detached' });
 	assert.ok((await page.evaluate(() => window.animated)).includes('shrink'));
+
+	// The second Escape makes the browser close the form before the animation is over.
+	await page.keyboard.press('Alt+Shift+KeyF');
+	assert.equal(await note.inputValue(), 'Still here');
+	await Promise.all([page.keyboard.press('Escape'), page.keyboard.press('Escape')]);
+	await dialog.waitFor({ state: 'detached' });
+	await page.waitForTimeout(400);
+	assert.deepEqual(problems, []);
 
 	await page.emulateMedia({ reducedMotion: 'reduce' });
 	await page.keyboard.press('Alt+Shift+KeyF');
 	await note.waitFor();
 	const running = await dialog.evaluate(
-		({ shadowRoot }) => shadowRoot.querySelector('dialog').getAnimations().length
+		({ shadowRoot }) =>
+			shadowRoot.querySelector('dialog').getAnimations({ subtree: true }).length
 	);
 	assert.equal(running, 0, 'nothing moves for people who asked for that');
 	await page.keyboard.press('Escape');
 	await dialog.waitFor({ state: 'detached' });
+	assert.deepEqual(problems, []);
 	await context.close();
 });
 

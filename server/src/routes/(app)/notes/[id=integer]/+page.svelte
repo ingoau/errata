@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { ArrowLeft, Ellipsis } from '@lucide/svelte';
 	import { DropdownMenu, ToggleGroup } from 'bits-ui';
-	import { goto, refreshAll } from '$app/navigation';
+	import { afterNavigate, goto, refreshAll } from '$app/navigation';
 	import { page } from '$app/state';
 	import { api, declare, messageOf, uploadAll } from '#lib/api.ts';
 	import Attachments from '#lib/components/Attachments.svelte';
@@ -47,8 +47,10 @@
 		].sort((a, b) => a.at - b.at)
 	);
 
-	/** The note that was marked done just now, which is worth seeing the tick being written. */
-	let justDone = $state<number | null>(null);
+	/** Whether this note was marked done just now, which is worth seeing the tick being written. */
+	let justDone = $state(false);
+	afterNavigate(() => (justDone = false));
+
 	let problem = $state('');
 	let deleting = $state(false);
 	let commentToDelete = $state<string | null>(null);
@@ -61,9 +63,10 @@
 
 	async function setStatus(status: Status) {
 		problem = '';
+		const wasDone = note.status === 'done';
 		try {
 			await api('PATCH', `notes/${note.id}`, { status });
-			justDone = status === 'done' ? note.id : null;
+			justDone = status === 'done' && !wasDone;
 		} catch (error) {
 			problem = messageOf(error);
 		}
@@ -117,7 +120,7 @@
 		>
 			{#each statuses as status, index (status)}
 				<ToggleGroup.Item value={status} title="{statusLabel[status]} ({index + 1})">
-					<StatusMark {status} written={status === 'done' && justDone === note.id} />
+					<StatusMark {status} written={status === 'done' && justDone} />
 					{statusLabel[status]}
 				</ToggleGroup.Item>
 			{/each}
@@ -249,8 +252,8 @@
 	title="Delete note #{note.id}?"
 	description="Its comments, logs and attachments will be permanently deleted."
 	action="Delete note"
-	onconfirm={async () => {
-		await api('DELETE', `notes/${note.id}`);
+	onconfirm={() => api('DELETE', `notes/${note.id}`)}
+	ondone={async () => {
 		await goto(back);
 		await refreshAll();
 	}}

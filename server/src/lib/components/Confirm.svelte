@@ -9,13 +9,16 @@
 		/** What the button does, such as "Delete note". */
 		action: string;
 		onconfirm: () => Promise<unknown>;
+		/** Runs after that, once this has closed, such as to leave the page of what was deleted. */
+		ondone?: () => unknown;
 	}
 	let {
 		open = $bindable(),
 		title,
 		description,
 		action,
-		onconfirm
+		onconfirm,
+		ondone
 	}: Props = $props();
 
 	// Often the thing asked about is forgotten in order to close this, so it keeps showing what it
@@ -25,13 +28,17 @@
 
 	let busy = $state(false);
 	let problem = $state('');
+	let done = false;
 
 	async function confirm(event: MouseEvent) {
 		event.preventDefault();
+		// The button can still be pressed while this shrinks away.
+		if (busy || !open) return;
 		busy = true;
 		problem = '';
 		try {
 			await onconfirm();
+			done = true;
 			open = false;
 		} catch (error) {
 			problem = messageOf(error);
@@ -41,7 +48,15 @@
 	}
 </script>
 
-<AlertDialog.Root bind:open onOpenChange={() => (problem = '')}>
+<AlertDialog.Root
+	bind:open
+	onOpenChange={() => (problem = '')}
+	onOpenChangeComplete={(isOpen) => {
+		if (isOpen || !done) return;
+		done = false;
+		ondone?.();
+	}}
+>
 	<AlertDialog.Portal>
 		<AlertDialog.Overlay class="modal-overlay fade" />
 		<AlertDialog.Content class="modal grow">

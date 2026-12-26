@@ -184,6 +184,7 @@ input[type='radio'] {
 }
 
 .button {
+	position: relative;
 	display: inline-flex;
 	align-items: center;
 	justify-content: center;
@@ -242,6 +243,7 @@ input[type='radio'] {
 }
 
 .segments > * {
+	position: relative;
 	display: flex;
 	align-items: center;
 	justify-content: center;
@@ -267,9 +269,67 @@ input[type='radio'] {
 	font-weight: 500;
 }
 
+/* High contrast modes take the shade away. */
+@media (forced-colors: active) {
+	.segments > :is([data-state='on'], :has(:checked)) {
+		border: 2px solid Highlight;
+	}
+}
+
 .segments > :has(:focus-visible) {
 	outline: 2px solid var(--ink);
 	outline-offset: 2px;
+}
+
+/* What opens from a dropdown or a button with more actions. */
+.menu {
+	--grow-from: 0.85;
+
+	z-index: 30;
+	min-width: max(11rem, var(--bits-select-anchor-width, 0px));
+	max-width: calc(100vw - 1rem);
+	max-height: min(24rem, var(--bits-select-content-available-height, 24rem));
+	padding: 0.3rem;
+	overflow-y: auto;
+	border: 1px solid var(--line);
+	border-radius: 10px;
+	background: var(--paper);
+	box-shadow: 0 8px 28px rgb(0 0 0 / 0.16);
+	outline: none;
+	transform-origin: var(
+		--bits-select-content-transform-origin,
+		var(--bits-dropdown-menu-content-transform-origin)
+	);
+}
+
+.menu-item {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 0.75rem;
+	width: 100%;
+	min-height: 2.5rem;
+	padding: 0.35rem 0.65rem;
+	border: 0;
+	border-radius: 7px;
+	background: none;
+	color: inherit;
+	text-align: left;
+	text-decoration: none;
+	cursor: pointer;
+	outline: none;
+}
+
+.menu-item > svg {
+	flex: none;
+}
+
+.menu-item[data-highlighted] {
+	background: var(--press);
+}
+
+.menu-item.danger {
+	color: var(--red);
 }
 
 .field {
@@ -420,6 +480,10 @@ legend {
 	.segments > * {
 		min-height: 2rem;
 	}
+
+	.menu-item {
+		min-height: 2.125rem;
+	}
 }
 
 @media (min-width: 60rem) {
@@ -468,6 +532,14 @@ legend {
 	.button:active:not(:disabled),
 	.segments > :active {
 		scale: 0.96;
+	}
+
+	/* Still counts as pressed at the very edge, which has just moved inwards. */
+	.button:active::after,
+	.segments > :active::after {
+		position: absolute;
+		inset: calc(-3% - 1px);
+		content: '';
 	}
 
 	/* A tick being written. Its path has to be given pathLength="1". */

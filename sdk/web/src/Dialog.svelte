@@ -57,8 +57,14 @@
 		if (closing) return;
 		closing = true;
 		await tick();
-		await Promise.allSettled(dialog.getAnimations().map(({ finished }) => finished));
-		dialog.close();
+		const animations = dialog?.getAnimations() ?? [];
+		// Animations stand still in a hidden tab, so do not wait for them forever.
+		await Promise.race([
+			Promise.allSettled(animations.map(({ finished }) => finished)),
+			new Promise((resolve) => setTimeout(resolve, 300))
+		]);
+		// Pressing Escape twice makes the browser close it by itself, and then it is already gone.
+		dialog?.close();
 	}
 
 	/** Runs alongside writing, so that a revoked code is noticed before the note is sent. */
@@ -211,7 +217,7 @@
 			}
 		}
 		view = 'sent';
-		setTimeout(() => dialog && close(), 1200);
+		setTimeout(close, 1200);
 	}
 </script>
 
@@ -482,6 +488,14 @@
 			scale: 0.96;
 		}
 
+		/* Still counts as pressed at the very edge, which has just moved inwards. */
+		button:active::after,
+		.button:active::after {
+			position: absolute;
+			inset: calc(-3% - 1px);
+			content: '';
+		}
+
 		/* The tick is written, rather than just being there. */
 		.sent path {
 			stroke-dasharray: 1;
@@ -577,6 +591,7 @@
 
 	button,
 	.button {
+		position: relative;
 		display: inline-flex;
 		align-items: center;
 		justify-content: center;
@@ -702,6 +717,13 @@
 		background: var(--raised);
 		color: var(--ink);
 		font-weight: 600;
+	}
+
+	/* High contrast modes take the shade away. */
+	@media (forced-colors: active) {
+		.kinds input:checked + span {
+			border: 2px solid Highlight;
+		}
 	}
 
 	.check {
