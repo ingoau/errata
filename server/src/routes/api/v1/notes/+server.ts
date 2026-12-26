@@ -1,5 +1,5 @@
 import { error } from '@sveltejs/kit';
-import { requireUser } from '#lib/server/actor.ts';
+import { requireActor, requireUser } from '#lib/server/actor.ts';
 import { check, readBody } from '#lib/server/http.ts';
 import { createNote, listNotes, newNote, noteFilter } from '#lib/server/notes.ts';
 import type { RequestHandler } from './$types';
@@ -10,8 +10,8 @@ export const GET: RequestHandler = ({ locals, url }) => {
 	return Response.json({ notes: listNotes(actor, filter) });
 };
 
-export const POST: RequestHandler = async ({ locals: { actor }, request }) => {
-	if (!actor) error(401, 'This connection code is invalid or revoked');
+export const POST: RequestHandler = async ({ locals, request }) => {
+	const actor = requireActor(locals.actor, request);
 	if (!actor.canWrite) error(403, 'This token is read-only');
 	const id = createNote(actor, await readBody(request, newNote));
 	return Response.json({ id }, { status: 201 });

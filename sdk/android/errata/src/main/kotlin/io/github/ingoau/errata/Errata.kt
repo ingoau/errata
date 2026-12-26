@@ -7,6 +7,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Handler
 import android.os.Looper
+import android.util.Log
 import android.widget.Toast
 import org.json.JSONObject
 import java.util.concurrent.Executors
@@ -103,7 +104,9 @@ object Errata {
                         val form = Intent(context, NoteActivity::class.java)
                         context.startActivity(form.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                     } else {
-                        Toast.makeText(context, "Could not open Errata: $problem", Toast.LENGTH_LONG)
+                        Log.e("Errata", "Could not open the form", problem)
+                        val reason = problem.message?.let { ": $it" }.orEmpty()
+                        Toast.makeText(context, "Could not open Errata$reason", Toast.LENGTH_LONG)
                             .show()
                     }
                 }

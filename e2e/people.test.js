@@ -98,6 +98,10 @@ test('API tokens stay within their scope', async () => {
 	}
 	assert.equal((await call(errata, null, 'GET', 'notes')).status, 401);
 	assert.equal((await call(errata, 'eu_wrong', 'GET', 'notes')).status, 401);
+	const refusal = async (token) =>
+		(await call(errata, token, 'POST', 'notes', newNote('Refused'))).body.message;
+	assert.match(await refusal('eu_wrong'), /^Sign in, or send a valid token/);
+	assert.equal(await refusal('ed_wrong'), 'This connection code is invalid or revoked');
 });
 
 test('device tokens can only submit, and only once per note', async () => {

@@ -1,5 +1,5 @@
 import { error } from '@sveltejs/kit';
-import { requireUser, requireWriter } from '#lib/server/actor.ts';
+import { requireActor, requireUser, requireWriter } from '#lib/server/actor.ts';
 import {
 	deleteAttachment,
 	findAttachment,
@@ -18,8 +18,8 @@ export const GET: RequestHandler = ({ locals, params, request, url }) => {
 };
 
 /** The raw bytes of a file that a note or comment declared earlier. */
-export const PUT: RequestHandler = async ({ locals: { actor }, params, request }) => {
-	if (!actor) error(401, 'This connection code is invalid or revoked');
+export const PUT: RequestHandler = async ({ locals, params, request }) => {
+	const actor = requireActor(locals.actor, request);
 	if (!actor.canWrite) error(403, 'This token is read-only');
 	await upload(actor, params.id, request.body);
 	return done();

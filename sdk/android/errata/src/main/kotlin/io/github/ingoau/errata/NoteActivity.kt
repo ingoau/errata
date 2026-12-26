@@ -382,6 +382,7 @@ internal class NoteActivity : Activity() {
             "${pending.size} pending ${if (pending.size == 1) "note" else "notes"}",
         ) {
             problem = ""
+            disconnected = false
             deleting = null
             show(Page.PENDING)
             changePending {} // Some may have been sent in the meantime.
@@ -479,20 +480,23 @@ internal class NoteActivity : Activity() {
         val list = column(8) {}
         val send = button("Send now", primary = true) {
             problem = ""
+            if (disconnected) return@button show(Page.CONNECT)
             sendingPending = true
             update()
             changePending { Outbox.flush(applicationContext) }
         }
         update = {
-            intro.text =
-                if (pending.isEmpty()) "No pending notes."
-                else "Saved on this device. Errata retries automatically when connected."
+            intro.text = if (pending.isEmpty()) "No pending notes." else savedHere(pending.size)
             message.showText(problem)
             list.removeAllViews()
             for (note in pending) list.add(pendingRow(note))
             send.visibility = if (pending.isEmpty()) View.GONE else View.VISIBLE
             send.isEnabled = !sendingPending
-            send.text = if (sendingPending) "Sending…" else "Send now"
+            send.text = when {
+                sendingPending -> "Sending…"
+                disconnected -> "Connect again"
+                else -> "Send now"
+            }
         }
         return page("Pending notes", {
             add(intro)
@@ -543,7 +547,8 @@ internal class NoteActivity : Activity() {
         runOnUiThread {
             pending = pendingNow
             sendingPending = false
-            if (page == Page.PENDING) problem = result.exceptionOrNull()?.message.orEmpty()
+            val error = result.exceptionOrNull()
+            if (page == Page.PENDING && error != null) failed(error)
             update()
         }
     }
@@ -608,9 +613,21 @@ internal class NoteActivity : Activity() {
         }
     }
 
+    private fun failed(error: Throwable) {
+        problem = error.message ?: "Could not send. Try again."
+        disconnected = (error as? SendException)?.disconnected == true
+    }
+
+    private fun savedHere(notes: Int) = "Saved on this device. " + when {
+        !disconnected -> "Errata retries automatically when connected."
+        notes == 1 -> "Connect again to send it."
+        else -> "Connect again to send them."
+    }
+
     private fun deliver() {
         val id = saved ?: return
         problem = ""
+        disconnected = false
         show(Page.SENDING)
         val context = applicationContext
         Outbox.sendLater(context) // In case the app does not live long enough to finish.
@@ -620,9 +637,8 @@ internal class NoteActivity : Activity() {
             val sent = !Outbox.contains(context, id)
             runOnUiThread {
                 if (saved != id) return@runOnUiThread
-                val error = result.exceptionOrNull().takeUnless { sent }
-                problem = error?.message.orEmpty()
-                disconnected = (error as? SendException)?.disconnected == true
+                val error = result.exceptionOrNull()
+                if (error != null && !sent) failed(error)
                 show(if (sent) Page.SENT else Page.SAVED)
                 if (sent) frame.postDelayed({ if (saved == id) finish() }, 1200)
             }
@@ -644,10 +660,7 @@ internal class NoteActivity : Activity() {
                 accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
             })
             else -> {
-                add(text(
-                    if (disconnected) "Saved on this device. Connect again to send it."
-                    else "Saved on this device. Errata retries automatically when connected."
-                ))
+                add(text(savedHere(1)))
                 add(problem(problem))
             }
         }

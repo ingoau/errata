@@ -203,7 +203,8 @@ test('after a device is revoked, its note goes out whole through the next connec
 		await route.continue();
 	});
 	await write(person, 'Revoked halfway', 'precious');
-	await dialog.getByText('Saved in this browser.').waitFor();
+	await dialog.getByText('Saved in this browser. Connect again to send it.').waitFor();
+	await screenshot(page, '57-sdk-revoked-saved');
 	await dialog.getByRole('button', { name: 'Connect again' }).click();
 	await dialog.getByText('1 pending note will be sent once you connect.').waitFor();
 	await dialog.getByLabel('Connection code').fill(otherCode);
@@ -221,6 +222,35 @@ test('a revoked device is told before anything is written', async () => {
 	await page.keyboard.press('Alt+Shift+KeyF');
 	await dialog.getByText('This browser was disconnected from Errata').waitFor();
 	await screenshot(page, '51-sdk-revoked');
+	await context.close();
+});
+
+test('pending notes offer to connect again once the device is revoked', async () => {
+	const revokedCode = await addDevice('Egg timer', 'Laptop');
+	const person = await visitor({}, revokedCode);
+	const { page, context, dialog } = person;
+	await context.route(`${errata.url}/**`, (route) => route.abort());
+	for (const text of ['Kept from before', 'Kept as well']) {
+		await write(person, text);
+		await dialog.getByText('Errata retries automatically').waitFor();
+		await dialog.getByRole('button', { name: 'Close' }).last().click();
+	}
+	await api(owner, 'DELETE', `devices/${devices['Egg timer']}`);
+	await context.unroute(`${errata.url}/**`);
+
+	await page.keyboard.press('Alt+Shift+KeyF');
+	await dialog.getByRole('button', { name: '2 pending notes' }).click();
+	await dialog.getByRole('button', { name: 'Send now' }).click();
+	await dialog.getByText('Connect again to send them.').waitFor();
+	await dialog.getByText('This connection code is invalid or revoked').waitFor();
+	assert.equal(await dialog.getByRole('button', { name: 'Send now' }).count(), 0);
+	await screenshot(page, '58-sdk-revoked-pending');
+	await dialog.getByRole('button', { name: 'Connect again' }).click();
+	await dialog.getByLabel('Connection code').fill(otherCode);
+	await dialog.getByRole('button', { name: 'Connect', exact: true }).click();
+	await arrived('Kept from before');
+	await arrived('Kept as well');
+	assert.equal(await queued(page), 0);
 	await context.close();
 });
 

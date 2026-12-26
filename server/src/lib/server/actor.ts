@@ -88,8 +88,11 @@ function fromToken(token: string): Actor | null {
 	return null;
 }
 
+const bearerToken = (request: Request) =>
+	request.headers.get('authorization')?.match(/^Bearer\s+(\S+)$/i)?.[1];
+
 export async function resolveActor(request: Request, origin: string): Promise<Actor | null> {
-	const bearer = request.headers.get('authorization')?.match(/^Bearer\s+(\S+)$/i)?.[1];
+	const bearer = bearerToken(request);
 	if (bearer) return fromToken(bearer);
 
 	// The session cookie only counts for requests from our own pages. Browsers send Origin on
@@ -127,9 +130,18 @@ export function mcpActor(userId: string, clientId: string): Actor | null {
 
 export const isAdmin = (actor: Actor) => actor.user.role !== 'member';
 
+const SIGN_IN = 'Sign in, or send a valid token as "Authorization: Bearer …"';
+
+/** Anyone at all, devices included. The SDKs show this error to people connecting a device. */
+export function requireActor(actor: Actor | null, request: Request): Actor {
+	if (actor) return actor;
+	const device = bearerToken(request)?.startsWith('ed_');
+	error(401, device ? 'This connection code is invalid or revoked' : SIGN_IN);
+}
+
 /** Any signed-in person or user token, but not a device token. */
 export function requireUser(actor: Actor | null): Actor {
-	if (!actor) error(401, 'Sign in, or send a valid token as "Authorization: Bearer …"');
+	if (!actor) error(401, SIGN_IN);
 	if (actor.type === 'device') error(403, 'Device tokens can only send notes');
 	return actor;
 }

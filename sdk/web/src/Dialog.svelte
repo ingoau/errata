@@ -26,6 +26,8 @@
 	/** The pending note that is deleted if its button is pressed once more. */
 	let deleting = $state('');
 	let problem = $state('');
+	/** Sending failed because the connection code no longer works, so retrying will not help. */
+	let disconnected = $state(false);
 	let busy = $state(false);
 	/** This note's place in the queue, once it is there. Connecting again then sends it. */
 	let saved = $state('');
@@ -71,8 +73,21 @@
 	function show(next: 'connect' | 'write' | 'pending') {
 		view = next;
 		problem = '';
+		disconnected = false;
 		deleting = '';
 		void loadPending();
+	}
+
+	const savedHere = (notes: number) =>
+		`Saved in this browser. ${
+			disconnected
+				? `Connect again to send ${notes === 1 ? 'it' : 'them'}.`
+				: 'Errata retries automatically when connected.'
+		}`;
+
+	function failed(error: unknown) {
+		problem = error instanceof Error ? error.message : String(error);
+		disconnected = error instanceof SendError && error.disconnected;
 	}
 
 	async function sendPending() {
@@ -81,7 +96,7 @@
 		try {
 			await flush();
 		} catch (error) {
-			problem = error instanceof Error ? error.message : String(error);
+			failed(error);
 		}
 		await loadPending();
 		busy = false;
@@ -180,7 +195,7 @@
 		} catch (error) {
 			// The problem may have been with an older note.
 			if (await store.hasNote(saved)) {
-				problem = error instanceof Error ? error.message : String(error);
+				failed(error);
 				view = 'saved';
 				return;
 			}
@@ -325,9 +340,7 @@
 	{:else if view === 'pending'}
 		<div class="result">
 			<p>
-				{pending.length
-					? 'Saved in this browser. Errata retries automatically when connected.'
-					: 'No pending notes.'}
+				{pending.length ? savedHere(pending.length) : 'No pending notes.'}
 			</p>
 			<ul class="pending">
 				{#each pending as { id, note, files } (id)}
@@ -353,7 +366,9 @@
 			{#if problem}<p class="problem" role="alert">{problem}</p>{/if}
 			<footer>
 				<button type="button" onclick={() => show('write')}>Back</button>
-				{#if pending.length}
+				{#if pending.length && disconnected}
+					<button type="button" class="primary" onclick={() => show('connect')}>Connect again</button>
+				{:else if pending.length}
 					<button type="button" class="primary" disabled={busy} onclick={sendPending}>
 						{busy ? 'Sending…' : 'Send now'}
 					</button>
@@ -370,11 +385,11 @@
 					Sent
 				</p>
 			{:else}
-				<p>Saved in this browser. Errata retries automatically when connected.</p>
+				<p>{savedHere(1)}</p>
 				<p class="problem">{problem}</p>
 				<footer>
-					<button type="button" onclick={() => show('connect')}>Connect again</button>
-					<button type="button" class="primary" onclick={() => dialog.close()}>Close</button>
+					<button type="button" class={{ primary: disconnected }} onclick={() => show('connect')}>Connect again</button>
+					<button type="button" class={{ primary: !disconnected }} onclick={() => dialog.close()}>Close</button>
 				</footer>
 			{/if}
 		</div>

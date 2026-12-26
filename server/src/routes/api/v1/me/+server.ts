@@ -1,11 +1,11 @@
-import { error } from '@sveltejs/kit';
+import { requireActor } from '#lib/server/actor.ts';
 import { maxSize } from '#lib/server/attachments.ts';
 import { getProject } from '#lib/server/projects.ts';
 import type { RequestHandler } from './$types';
 
 /** Lets an SDK check a connection code and show where notes will go. */
-export const GET: RequestHandler = ({ locals: { actor } }) => {
-	if (!actor) error(401, 'This connection code is invalid or revoked');
+export const GET: RequestHandler = ({ locals, request }) => {
+	const actor = requireActor(locals.actor, request);
 	return Response.json({
 		user: actor.user.name,
 		device: actor.device?.name ?? null,
