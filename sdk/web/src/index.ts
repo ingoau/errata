@@ -83,7 +83,7 @@ function snapshot(data: unknown): unknown {
 	try {
 		return JSON.parse(JSON.stringify(data) ?? 'null');
 	} catch (error) {
-		return `This app's data could not be turned into JSON: ${error}`;
+		return `Could not serialize app data to JSON: ${error}`;
 	}
 }
 

@@ -1,28 +1,28 @@
 # Add Errata to a web app
 
-Works with any framework, or none. Everything below is meant to be copied, by you or by a coding agent.
+Works with any framework, or plain JS. The snippets below can be copied directly or handed to a coding agent.
 
 ## 1. Install
 
-It installs straight from git and builds itself, so there is no registry involved.
+Installs directly from git and builds locally, without a package registry.
 
 ```sh
 npm install github:ingoau/errata
 ```
 
-Package managers block parts of that by default. If yours refuses:
+If your package manager blocks git dependencies or build scripts:
 
-- **npm 12 and newer**: put `allow-git=root` in the app's `.npmrc`, then run it again.
-- **pnpm**: run `pnpm add github:ingoau/errata` once. The error shows a line for `allowBuilds`. Copy it into `pnpm-workspace.yaml`, then run it again. The line contains the commit, so updating needs a new one.
+- **npm 12 and newer**: add `allow-git=root` to `.npmrc`, then install again.
+- **pnpm**: run `pnpm add github:ingoau/errata` once. Copy the `allowBuilds` line from the error into `pnpm-workspace.yaml`, then install again. That line includes the commit hash, so updating requires replacing it.
 - **Bun**: add `"trustedDependencies": ["errata-sdk"]` to `package.json`, then run `bun add github:ingoau/errata`.
 
-The package is called `errata-sdk`. The commit is pinned in your lockfile. Run the install command again to update.
+The package name is `errata-sdk`. Your lockfile pins the commit; run the install command again to update.
 
-While the repository is private, every machine that installs the app needs access to it, including CI and hosting. npm writes an SSH address into the lockfile, so give those a deploy key.
+While the repository is private, every machine that installs dependencies (including CI and hosting) needs repository access. npm writes an SSH URL to the lockfile, so configure a deploy key.
 
 ## 2. Add it to the app
 
-Create `src/errata.js`. This loads nothing at all while Errata is off.
+Create `src/errata.js`. Nothing is loaded while Errata is switched off.
 
 ```js
 let errata;
@@ -62,9 +62,9 @@ export function startErrata() {
 }
 ```
 
-Call `startErrata()` once in the browser, as early as you can, since logs are captured from then on.
+Call `startErrata()` once in the browser as early as possible so log capture starts immediately.
 
-Then put a switch in the app's developer settings, and a button for phones, which have no keyboard:
+Add a toggle in developer settings, plus a button for phones without a keyboard:
 
 ```jsx
 <label>
@@ -74,7 +74,7 @@ Then put a switch in the app's developer settings, and a button for phones, whic
 <button onClick={writeNote}>Write a note</button>
 ```
 
-The switch is remembered in this browser only. Ship it in production builds as well: it does nothing for anyone who has not turned it on and pasted a code.
+The toggle is stored in this browser only. Errata is off by default until someone turns it on, so it is safe to ship in production builds (it does nothing until enabled and connected with a connection code).
 
 ## 3. Fill in the version and commit
 
@@ -94,31 +94,31 @@ export default {
 
 ## 4. Allow it in your security headers
 
-Only if the app sends a `Content-Security-Policy` or a `Permissions-Policy`:
+Only needed if your app sets `Content-Security-Policy` or `Permissions-Policy`:
 
 ```
 Content-Security-Policy: connect-src https://errata.example.com; img-src blob: data:; style-src 'unsafe-inline'
 Permissions-Policy: display-capture=(self)
 ```
 
-Add these to what you already have. No script is ever loaded from the Errata server.
+Merge these directives into your existing headers. No scripts are loaded from the Errata server.
 
 ## 5. Try it
 
-1. In the Errata dashboard, open or create the app's project, press **Add device**, and copy the code.
-2. In the app, turn on the switch and press Alt+Shift+F (Option+Shift+F).
-3. Pick the tab in the browser's prompt for a real screenshot, or cancel for one that is redrawn from the page.
-4. Paste the code, write a note, send it.
+1. In the Errata dashboard, open or create the project, click **Add device**, and copy the connection code.
+2. In your app, turn on Errata and press Alt+Shift+F (Option+Shift+F on macOS).
+3. Select the tab in the browser prompt for a real screenshot, or cancel to fall back to a DOM render.
+4. Paste the connection code, write a note and send it.
 
-## The whole API
+## API
 
 | | |
 | --- | --- |
 | `configure({ version, commit })` | Call once at startup |
-| `setEnabled(on)`, `isEnabled()` | The switch. Takes effect immediately, without a reload |
-| `open({ data, logs, screen })` | Takes a screenshot and opens the form. Does nothing while off. `screen` defaults to the URL |
-| `isConnected()`, `disconnect()` | Whether a code has been pasted, and forgetting it |
+| `setEnabled(on)`, `isEnabled()` | Toggle Errata on or off immediately without reloading |
+| `open({ data, logs, screen })` | Capture a screenshot and open the note form. Does nothing while off. `screen` defaults to the current URL |
+| `isConnected()`, `disconnect()` | Check whether a connection code is saved, or clear it |
 
-What it does while on: keeps the last 1000 console lines, uncaught errors and unhandled rejections in memory, as text. While off, it wraps nothing.
+While enabled, the SDK keeps the last 1000 console lines, uncaught errors and unhandled rejections in memory as text. While off, it does not wrap `console`.
 
-A note is saved in the browser before it is sent. If sending fails it is tried again later, also after a reload, for as long as Errata stays on. Until then the form says how many notes are pending, and lists them.
+Notes are saved in the browser before sending. Failed sends retry automatically in the background, when back online, and after a reload while Errata stays on. Pending notes appear in the form, where you can retry or delete them.

@@ -69,7 +69,7 @@
 					<span>{file.name}</span>
 				{/if}
 				<span class="muted small">
-					{formatSize(file.size)}{file.uploaded ? '' : ', still uploading from the device'}
+					{formatSize(file.size)}{file.uploaded ? '' : ', still uploading'}
 				</span>
 				{@render remove(file)}
 			</li>
@@ -79,9 +79,9 @@
 
 <Confirm
 	bind:open={() => toDelete !== null, (open) => !open && (toDelete = null)}
-	title="Delete this file?"
-	description="{toDelete?.name} will be removed for everyone. This cannot be undone."
-	action="Delete file"
+	title="Delete attachment?"
+	description="{toDelete?.name} will be permanently deleted for everyone."
+	action="Delete attachment"
 	onconfirm={async () => {
 		await api('DELETE', `attachments/${toDelete!.id}`);
 		await refreshAll();

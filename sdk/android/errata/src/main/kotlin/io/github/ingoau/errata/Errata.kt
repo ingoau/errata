@@ -103,7 +103,7 @@ object Errata {
                         val form = Intent(context, NoteActivity::class.java)
                         context.startActivity(form.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                     } else {
-                        Toast.makeText(context, "Errata could not open: $problem", Toast.LENGTH_LONG)
+                        Toast.makeText(context, "Could not open Errata: $problem", Toast.LENGTH_LONG)
                             .show()
                     }
                 }

@@ -40,7 +40,7 @@
 	<Card title={titles[data.kind]}>
 		<form class="stack" onsubmit={join}>
 			{#if data.kind === 'setup'}
-				<p>You will be the owner: the person who can invite and remove others.</p>
+				<p>You’ll be the owner, with permission to invite and remove people.</p>
 			{:else if data.kind === 'recover'}
 				<p>This passkey will let you sign in as {data.name}.</p>
 			{/if}
@@ -54,16 +54,16 @@
 			{#if problem}<p class="error" role="alert">{problem}</p>{/if}
 			<p class="muted small">
 				{#if data.signedInAs}
-					You are signed in as {data.signedInAs}. Continuing signs you out first.
+					You’re signed in as {data.signedInAs}. Continuing will sign you out first.
 				{:else}
-					Your device will ask for your fingerprint, face or PIN. There is no password.
+					Your device will ask for your fingerprint, face or PIN instead of a password.
 				{/if}
 			</p>
 		</form>
 	</Card>
 {:else}
-	<Card title="This link does not work">
-		<p>It has expired or was already used. Ask for a new one.</p>
+	<Card title="Invalid link">
+		<p>This link may be expired, used, cancelled or incomplete. Ask for a new one.</p>
 		<a class="button" href="/login">Sign in</a>
 	</Card>
 {/if}

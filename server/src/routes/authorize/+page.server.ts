@@ -20,7 +20,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 		'select name from oauthClient where clientId = ? and coalesce(disabled, 0) = 0',
 		clientId
 	);
-	if (!client) error(400, 'This MCP client is not registered. Start again from the client.');
+	if (!client) error(400, 'This MCP client is not registered. Start again from your MCP client.');
 
 	// The name is whatever the client says it is, so also show where the answer goes.
 	const redirectUri = new URL(query.get('redirect_uri') ?? 'about:blank');

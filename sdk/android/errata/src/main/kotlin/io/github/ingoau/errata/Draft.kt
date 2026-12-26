@@ -71,7 +71,7 @@ internal class Draft(private val context: Context) {
             resolver.openInputStream(uri)!!.use { input ->
                 copy.outputStream().use { input.copyTo(it, 1 shl 16) }
             }
-            check(copy.length() <= limit) { "$name is larger than the ${limit shr 20} MB limit" }
+            check(copy.length() <= limit) { "$name exceeds the ${limit shr 20} MB limit." }
         } catch (problem: Exception) {
             copy.delete()
             throw problem

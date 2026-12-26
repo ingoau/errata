@@ -1,10 +1,10 @@
 # Running the server
 
-Everything is set in `errata.toml`. [`server/errata.example.toml`](../server/errata.example.toml) lists every option. Restart after changing it.
+All settings live in `errata.toml`. See [`server/errata.example.toml`](../server/errata.example.toml) for every option. Restart the server after editing.
 
 ## HTTPS
 
-Put any reverse proxy in front and set `url` to the public address. With Caddy that is all of:
+Put a reverse proxy in front and set `url` to the public address. With Caddy:
 
 ```
 errata.example.com {
@@ -12,13 +12,13 @@ errata.example.com {
 }
 ```
 
-If your proxy limits upload sizes, raise that limit to `max_attachment_mb` (500 by default). For nginx that is `client_max_body_size 500m;`.
+If your proxy limits upload sizes, raise it to at least `max_attachment_mb` (500 by default). In nginx, set `client_max_body_size 500m;`.
 
 ## Passkeys
 
-This is the default. Whoever opens the one-time link from the logs first becomes the owner. The owner invites people with links from the People page, removes them, and can hand ownership over.
+This is the default mode. Whoever opens the one-time setup link from the startup logs becomes the owner. The owner can invite and remove people on the People page, and transfer ownership.
 
-If the owner loses their passkey, this prints a link that adds a new one:
+If the owner loses their passkey, generate a recovery link:
 
 ```sh
 docker compose exec errata errata owner-link
@@ -26,7 +26,7 @@ docker compose exec errata errata owner-link
 
 ## Single sign-on
 
-With `mode = "oidc"`, your identity provider decides who gets in, and there is no owner. Anyone in `admin_group` has the owner's powers over projects and notes.
+With `mode = "oidc"`, your identity provider controls access and there is no owner. Anyone in `admin_group` has admin permissions over projects and notes.
 
 ```toml
 [auth]
@@ -40,20 +40,20 @@ client_secret = "..."
 admin_group = "errata-admins"
 ```
 
-Set the client up at your provider like this:
+Configure the client in your identity provider:
 
 - Redirect URL: `https://errata.example.com/api/auth/callback/oidc`
-- Confidential client that authenticates with `client_secret_post`
-- Scopes `openid profile email offline_access`, with the person's groups in a `groups` claim (or set `groups_claim`)
-- Refresh tokens allowed
+- Confidential client using `client_secret_post`
+- Scopes: `openid profile email offline_access`, with groups in a `groups` claim (or set `groups_claim`)
+- Refresh tokens enabled
 
-Refresh tokens are how someone removed at the provider loses access here: every `recheck_minutes` (15 by default) the server uses theirs, and if that is refused, it ends their sessions and pauses their tokens and agents. Without refresh tokens, everyone has to sign in again after 24 hours.
+Every `recheck_minutes` (15 by default), Errata uses each user's refresh token to verify they still have access. If the provider rejects it, Errata signs them out and suspends their tokens and connected agents until they sign in again. Without refresh tokens, users must sign in again after 24 hours.
 
-Changing the mode later does not carry accounts over.
+Switching auth modes later does not migrate existing accounts.
 
 ## Backups
 
-The `data` volume holds everything: the database, attachments, and the secret that signs sessions. This makes a consistent copy:
+The `data` volume holds the database, attachments and session signing secret. To make a consistent backup:
 
 ```sh
 docker compose stop errata
@@ -61,7 +61,7 @@ docker run --rm -v errata_data:/data -v "$PWD:/backup" alpine tar czf /backup/er
 docker compose start errata
 ```
 
-Replace `errata_data` with the name from `docker volume ls`.
+Replace `errata_data` with the volume name from `docker volume ls`.
 
 ## Updating
 
@@ -71,7 +71,7 @@ git pull && docker compose up -d --build
 
 ## Scripts
 
-The REST API is at `/api/v1`. Create a token on the Settings page, either for everything or for some projects, and read-only or read and write.
+The REST API is at `/api/v1`. Create an API token on the Settings page, scoped to all or selected projects, with read-only or read-and-write access.
 
 ```sh
 curl -H "Authorization: Bearer eu_..." "https://errata.example.com/api/v1/notes?status=open"

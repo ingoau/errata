@@ -143,7 +143,7 @@ test('getting around with the keyboard', async () => {
 	await press('j');
 	await heading(/timer jumps/);
 	await press('Escape');
-	await owner.getByText('Choose a note to read it').waitFor();
+	await owner.getByText('Select a note to read it').waitFor();
 
 	await press('n');
 	await owner.getByRole('dialog', { name: 'New note' }).waitFor();

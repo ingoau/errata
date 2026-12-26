@@ -47,14 +47,14 @@
 	});
 
 	const keys = [
-		['J', 'Next in the list'],
-		['K', 'Previous in the list'],
+		['J', 'Next item'],
+		['K', 'Previous item'],
 		['Enter', 'Write a comment'],
-		['Ctrl or Cmd + Enter', 'Send it'],
-		['1, 2, 3', 'Mark as open, in progress or done'],
+		['Ctrl or Cmd + Enter', 'Submit note or comment'],
+		['1, 2, 3', 'Set status: open, in progress, done'],
 		['N', 'New note'],
 		['/', 'Search'],
-		['Esc', 'Leave the field, then the note']
+		['Esc', 'Leave field, or close note']
 	];
 
 	async function signOut() {

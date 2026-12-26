@@ -32,7 +32,7 @@
 	<h1>{data.project.name}</h1>
 	<p class="muted">
 		Created by {data.project.createdBy}, <Time value={data.project.createdAt} />.
-		<a href="/notes?project={data.project.id}">See its notes</a>
+		<a href="/notes?project={data.project.id}">View notes</a>
 	</p>
 
 	<section class="section">
@@ -54,23 +54,29 @@
 							</p>
 						</div>
 						{#if device.mine}
-							<button class="button danger" onclick={() => (revoking = device)}>Revoke</button>
+							<button
+								class="button danger"
+								aria-label="Revoke {device.name}"
+								onclick={() => (revoking = device)}
+							>
+								Revoke
+							</button>
 						{/if}
 					</li>
 				{/each}
 			</ul>
 		{:else}
 			<p>
-				Add each phone or browser you use this app on. You get a code to scan or paste into the app,
-				and it can then send notes to this project.
+				Add each phone or browser you test on. You’ll get a connection code to scan or paste in the
+				app.
 			</p>
 		{/if}
 	</section>
 
 	{#if data.admin}
 		<section class="section stack">
-			<h2>Delete this project</h2>
-			<p>This deletes everybody’s notes in it and disconnects its devices.</p>
+			<h2>Delete project</h2>
+			<p>Permanently deletes all notes in this project and disconnects its devices.</p>
 			<button class="button danger" onclick={() => (deleting = true)}>Delete project</button>
 		</section>
 	{/if}
@@ -79,26 +85,26 @@
 <Modal
 	bind:open={adding}
 	sticky={added !== null}
-	title={added ? `Connect ${added.device.name}` : 'Add a device'}
+	title={added ? `Connect ${added.device.name}` : 'Add device'}
 	onclose={() => (added = null)}
 >
 	{#if added}
 		<div class="connect">
-			<p>On a phone, scan this from the app’s Errata screen.</p>
+			<p>On a phone, scan this QR code from Errata inside the app.</p>
 			<!-- eslint-disable-next-line svelte/no-at-html-tags (an SVG our own server drew) -->
 			<div class="qr" role="img" aria-label="Connection QR code">{@html added.qr}</div>
-			<p>In a browser or desktop app, paste this instead.</p>
+			<p>In a browser, or if you can’t scan, paste this connection code.</p>
 			<CopyText value={added.code} label="Connection code" />
 			<p class="muted small">
-				This is the only time the code is shown. Anyone who has it can send notes to
-				{data.project.name}, but cannot read anything.
+				Copy or scan it now. It won’t be shown again. Anyone with this code can send notes to
+				{data.project.name}, but can’t read existing notes.
 			</p>
 			<button class="button primary" onclick={() => (adding = false)}>Done</button>
 		</div>
 	{:else}
 		<NameForm
 			label="Device name"
-			hint="So you can tell where a note came from"
+			hint="Helps you see which device sent a note"
 			placeholder="Pixel 8"
 			action="Add device"
 			onsubmit={add}
@@ -109,7 +115,7 @@
 <Confirm
 	bind:open={() => revoking !== null, (open) => !open && (revoking = null)}
 	title="Revoke {revoking?.name}?"
-	description="It can no longer send notes. The notes it already sent stay. To use it again, add it as a new device."
+	description="This device won’t be able to send new notes. Existing notes stay. To reconnect it, add a new device."
 	action="Revoke device"
 	onconfirm={async () => {
 		await api('DELETE', `devices/${revoking!.id}`);
@@ -119,7 +125,7 @@
 <Confirm
 	bind:open={deleting}
 	title="Delete {data.project.name}?"
-	description="All of its notes, comments and files are deleted for everyone. This cannot be undone."
+	description="All notes, comments and attachments in this project will be permanently deleted for everyone."
 	action="Delete project"
 	onconfirm={async () => {
 		await api('DELETE', `projects/${data.project.id}`);

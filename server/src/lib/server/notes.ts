@@ -92,14 +92,14 @@ export function createNote(actor: Actor, input: z.output<typeof newNote>): numbe
 	const projectId = actor.device ? actor.projects![0] : input.projectId;
 	if (!projectId) error(400, 'projectId is required');
 	if (!canSeeProject(actor, projectId) || !get('select 1 from project where id = ?', projectId)) {
-		error(404, 'No such project');
+		error(404, 'Project not found');
 	}
 	const existing = get<{ id: number; created_by: string }>(
 		'select id, created_by from note where uid = ?',
 		input.id
 	);
 	if (existing) {
-		if (existing.created_by !== actor.user.id) error(409, 'That note id is already taken');
+		if (existing.created_by !== actor.user.id) error(409, 'Note ID is already in use');
 		return existing.id;
 	}
 	const now = Date.now();
@@ -230,7 +230,7 @@ function findNote(actor: Actor, id: number): { projectId: string; creatorId: str
 		'select project_id projectId, created_by creatorId, status from note where id = ?',
 		id
 	);
-	if (!row || !canSeeProject(actor, row.projectId)) error(404, `There is no note #${id}`);
+	if (!row || !canSeeProject(actor, row.projectId)) error(404, `Note #${id} not found`);
 	return row;
 }
 
@@ -331,7 +331,7 @@ export function addComment(
 	input: { id: string; body: string; attachments: Declaration[] }
 ) {
 	findNote(actor, noteId);
-	if (!input.body && !input.attachments.length) error(400, 'Write something or attach a file');
+	if (!input.body && !input.attachments.length) error(400, 'Write a comment or attach a file');
 	if (get('select 1 from comment where id = ? and created_by = ?', input.id, actor.user.id)) return;
 	transaction(() => {
 		run(
@@ -354,7 +354,7 @@ export async function deleteComment(actor: Actor, id: string) {
 		 from comment c join note n on n.id = c.note_id where c.id = ?`,
 		id
 	);
-	if (!comment || !canSeeProject(actor, comment.projectId)) error(404, 'No such comment');
+	if (!comment || !canSeeProject(actor, comment.projectId)) error(404, 'Comment not found');
 	if (comment.creatorId !== actor.user.id) error(403, 'You can only delete your own comments');
 	const files = all<{ id: string }>('select id from attachment where comment_id = ?', id);
 	run('delete from comment where id = ?', id);

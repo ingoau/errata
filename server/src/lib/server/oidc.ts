@@ -121,7 +121,7 @@ function suspend(userId: string) {
 		run('update user set suspendedAt = ? where id = ?', Date.now(), userId);
 		run('delete from session where userId = ?', userId);
 	});
-	console.log(`The identity provider no longer vouches for user ${userId}; access suspended`);
+	console.log(`Identity provider revoked user ${userId}; access suspended`);
 }
 
 const interval = () => getConfig().auth.oidc!.recheck_minutes * 60_000;

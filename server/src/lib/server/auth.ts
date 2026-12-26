@@ -110,7 +110,7 @@ function create() {
 											'select id, name, email from user where id = ? and removedAt is null',
 											link.user_id
 										);
-										if (!user) throw badRequest('That person no longer has an account');
+										if (!user) throw badRequest('This account no longer exists');
 										return { id: user.id, name: user.email, displayName: user.name };
 									}
 									return { id: newId(), name: emailFor(name), displayName: name };
@@ -120,7 +120,7 @@ function create() {
 									// Signed-in people adding another passkey have no link.
 									if (!context) return { name };
 									const join = readJoinContext(context);
-									if (!useLink(join.link.id)) throw badRequest('This link was just used');
+									if (!useLink(join.link.id)) throw badRequest('This link has already been used');
 									if (join.link.kind === 'recover') return { name, userId: join.link.user_id! };
 									const user = await ctx.context.internalAdapter.createUser(
 										{
@@ -159,7 +159,7 @@ function readJoinContext(context: string | null | undefined): { link: Link; name
 	if (link.kind !== 'recover') {
 		if (!name || name.length > 60) throw badRequest('Enter a name of up to 60 characters');
 		if (get('select 1 from user where name = ? collate nocase or email = ?', name, emailFor(name))) {
-			throw badRequest('Somebody here already uses that name');
+			throw badRequest('That name is already taken');
 		}
 	}
 	if (link.kind === 'setup' && hasOwner()) throw badRequest('This server already has an owner');

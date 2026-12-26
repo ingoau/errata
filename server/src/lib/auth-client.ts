@@ -7,7 +7,7 @@ export const authClient = createAuthClient({ plugins: [passkeyClient(), oauthPro
 /** The browser's own wording for a cancelled passkey prompt is unhelpful. */
 export function passkeyError(error: { code?: string; message?: string }) {
 	if (/cancel|not allowed|timed out|abort/i.test(`${error.code} ${error.message}`)) {
-		return 'The passkey prompt was closed before it finished. Try again when you are ready.';
+		return 'Passkey prompt was cancelled or timed out. Try again.';
 	}
-	return error.message || 'That did not work. Try again.';
+	return error.message || 'Something went wrong. Try again.';
 }

@@ -6,28 +6,28 @@
 >
 > A list of mistakes found in a book after it was printed, with their corrections.
 
-A self-hosted inbox for the notes you make about your own apps. Open Errata inside an app, write down the bug or idea, and it lands on your server with a screenshot, logs, version and device. Later you, or an agent over MCP, work through the list.
+A self-hosted inbox for developer notes about your apps. Open Errata inside an app, jot down a bug or idea, and send it to your server with a screenshot, logs, version and device info. Work through the list yourself or with an MCP agent.
 
 ## Run the server
 
-You need Docker, and an address with HTTPS (or localhost).
+Requires Docker and an HTTPS address (or localhost).
 
 ```sh
 git clone https://github.com/ingoau/errata && cd errata/server
-cp errata.example.toml errata.toml   # then set url
+cp errata.example.toml errata.toml   # set url
 docker compose up -d --build         # listens on port 3000
-docker compose logs errata           # shows the link that makes you the owner
+docker compose logs errata           # prints the owner setup link
 ```
 
-More in [docs/server.md](docs/server.md): HTTPS, single sign-on, backups, getting locked out.
+See [docs/server.md](docs/server.md) for HTTPS, single sign-on, backups and account recovery.
 
 ## Add it to an app
 
-Create a project in the dashboard, then give this to a coding agent:
+Create a project in the dashboard, then give this prompt to a coding agent:
 
 > Add Errata to this app. Clone https://github.com/ingoau/errata to a temporary folder and follow `docs/web.md`. Put the switch in our developer settings, and create them if there are none.
 
-Or follow [docs/web.md](docs/web.md) or [docs/android.md](docs/android.md) yourself. Then press **Add device** in the project, and scan or paste the code in the app.
+Or follow [docs/web.md](docs/web.md) or [docs/android.md](docs/android.md) yourself. Then click **Add device** in the project and scan or paste the connection code in the app.
 
 ## Connect an agent
 
@@ -35,10 +35,10 @@ Or follow [docs/web.md](docs/web.md) or [docs/android.md](docs/android.md) yours
 claude mcp add --transport http errata https://errata.example.com/mcp
 ```
 
-Run `/mcp`, choose Errata and authenticate. Other MCP clients only need the same address. Then:
+Run `/mcp`, select Errata and authenticate. Other MCP clients use the same URL. Then:
 
 > Go through the open bugs for Tea timer in Errata. For each one: mark it in progress, fix it, comment with what you changed, and mark it done.
 
 ## Develop
 
-[docs/develop.md](docs/develop.md) covers the layout of this repository, running it locally and the tests.
+See [docs/develop.md](docs/develop.md) for the repository layout, local setup and tests.

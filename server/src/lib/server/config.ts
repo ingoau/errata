@@ -29,7 +29,7 @@ const schema = z
 			.prefault({})
 	})
 	.refine((config) => config.auth.mode !== 'oidc' || config.auth.oidc, {
-		message: 'auth.mode is "oidc", so an [auth.oidc] section is required',
+		message: 'auth.mode is "oidc", which requires an [auth.oidc] section',
 		path: ['auth', 'oidc']
 	});
 
@@ -45,7 +45,7 @@ function load(): Config {
 	}
 	const result = schema.safeParse(parse(readFileSync(configPath, 'utf8')));
 	if (!result.success) {
-		throw new Error(`Problem in ${configPath}:\n${z.prettifyError(result.error)}`);
+		throw new Error(`Invalid config in ${configPath}:\n${z.prettifyError(result.error)}`);
 	}
 	const config = result.data;
 	// Relative paths are relative to the config file, not to wherever the server was started.

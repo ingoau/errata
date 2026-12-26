@@ -2,7 +2,7 @@ import { error } from '@sveltejs/kit';
 import { z } from 'zod';
 
 export async function readBody<T extends z.ZodType>(request: Request, schema: T): Promise<z.output<T>> {
-	const body = await request.json().catch(() => error(400, 'The request body is not valid JSON'));
+	const body = await request.json().catch(() => error(400, 'Request body must be valid JSON'));
 	return check(body, schema);
 }
 
@@ -19,4 +19,4 @@ export const name = (what: string) =>
 		.string({ error: `Enter a name for the ${what}` })
 		.trim()
 		.min(1, `Enter a name for the ${what}`)
-		.max(100, 'Names can be up to 100 characters');
+		.max(100, 'Name must be 100 characters or fewer');

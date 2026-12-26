@@ -288,7 +288,7 @@ internal class NoteActivity : Activity() {
             connect.text = if (connecting) "Connecting…" else "Connect"
         }
         return page("Connect to Errata", {
-            add(text("In Errata, open this app’s project and add a device. Then scan the QR code it shows."))
+            add(text("Open this app’s project in Errata, add a device, and scan the QR code."))
             add(button("Scan QR code", primary = true, onClick = ::scan))
             val label = quiet("Or paste the connection code")
             add(label)
@@ -310,8 +310,8 @@ internal class NoteActivity : Activity() {
                 add(connect, wide = false)
             })
             if (pending.isNotEmpty()) {
-                val notes = if (pending.size == 1) "A note is" else "${pending.size} notes are"
-                add(quiet("$notes waiting here and will be sent once you connect."))
+                val notes = if (pending.size == 1) "1 pending note" else "${pending.size} pending notes"
+                add(quiet("$notes will be sent once you connect."))
             }
         })
     }
@@ -336,10 +336,10 @@ internal class NoteActivity : Activity() {
             .addOnFailureListener {
                 val code = (it as? MlKitException)?.errorCode
                 problem = if (code == MlKitException.CODE_SCANNER_UNAVAILABLE) {
-                    "Google Play services is still downloading its scanner. Try again in a " +
-                        "minute, or paste the code instead."
+                    "Google Play services is still downloading the QR scanner. Try again in a " +
+                        "minute, or paste the connection code."
                 } else {
-                    "The scanner did not open. Paste the code instead. (${it.message})"
+                    "Could not open the QR scanner. Paste the connection code instead. (${it.message})"
                 }
                 update()
             }
@@ -349,7 +349,7 @@ internal class NoteActivity : Activity() {
         if (connecting) return
         val connection = Connection.parse(code)
         if (connection == null) {
-            problem = "That is not a connection code. It looks like https://…/connect#ed_…"
+            problem = "Invalid connection code. It should look like https://…/connect#ed_…"
             return update()
         }
         problem = ""
@@ -377,7 +377,10 @@ internal class NoteActivity : Activity() {
         val message = problem("")
         val attached = column(0) {}
         val send = button("Send note", primary = true, onClick = ::submit)
-        val waiting = link("${pending.size} pending", "Pending notes: ${pending.size}") {
+        val waiting = link(
+            "${pending.size} pending",
+            "${pending.size} pending ${if (pending.size == 1) "note" else "notes"}",
+        ) {
             problem = ""
             deleting = null
             show(Page.PENDING)
@@ -389,7 +392,7 @@ internal class NoteActivity : Activity() {
             attached.removeAllViews()
             for (file in files) attached.add(fileRow(file))
             if (copying > 0) {
-                attached.add(quiet("Copying ${if (copying == 1) "a file" else "$copying files"}…"))
+                attached.add(quiet("Copying ${if (copying == 1) "1 file" else "$copying files"}…"))
             }
             attached.visibility = if (attached.childCount > 0) View.VISIBLE else View.GONE
             send.isEnabled = copying == 0
@@ -397,7 +400,7 @@ internal class NoteActivity : Activity() {
         }
         return page("New note", {
             add(segments(kinds, kind) { kind = it; save() }.apply { contentDescription = "Kind" })
-            add(field("What is wrong, or what would be better?").apply {
+            add(field("Describe the bug or idea").apply {
                 inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or
                     InputType.TYPE_TEXT_FLAG_CAP_SENTENCES or InputType.TYPE_TEXT_FLAG_AUTO_CORRECT
                 filters = arrayOf(InputFilter.LengthFilter(100_000))
@@ -441,7 +444,7 @@ internal class NoteActivity : Activity() {
                     if (target == null) "Connected to Errata."
                     else "Goes to ${target.project} as ${target.device}."
                 ), weight = 1f)
-                add(link("Change", "Change the connection") { problem = ""; show(Page.CONNECT) })
+                add(link("Change", "Change connection") { problem = ""; show(Page.CONNECT) })
                     .outdent(end = 8)
             })
         }
@@ -482,8 +485,8 @@ internal class NoteActivity : Activity() {
         }
         update = {
             intro.text =
-                if (pending.isEmpty()) "Nothing is waiting to be sent."
-                else "These are saved on this device and will be sent as soon as that works."
+                if (pending.isEmpty()) "No pending notes."
+                else "Saved on this device. Errata retries automatically when connected."
             message.showText(problem)
             list.removeAllViews()
             for (note in pending) list.add(pendingRow(note))
@@ -522,7 +525,10 @@ internal class NoteActivity : Activity() {
             add(quiet(time + files))
         }, weight = 1f)
         val sure = deleting == note.id
-        add(link(if (sure) "Delete for good" else "Delete", if (sure) "Delete for good" else "Delete ${note.title}") {
+        add(link(
+            if (sure) "Confirm delete" else "Delete",
+            if (sure) "Confirm delete ${note.title}" else "Delete ${note.title}",
+        ) {
             deleting = note.id
             if (sure) changePending { Outbox.delete(applicationContext, note.id) } else update()
         }.apply {
@@ -583,7 +589,7 @@ internal class NoteActivity : Activity() {
 
     private fun submit() {
         if (body.isBlank()) {
-            problem = "Write something first."
+            problem = "Write a note first."
             return update()
         }
         problem = ""
@@ -595,7 +601,7 @@ internal class NoteActivity : Activity() {
                     saved = it
                     deliver()
                 }.onFailure {
-                    problem = "This device could not save the note: ${it.message}"
+                    problem = "Could not save the note on this device: ${it.message}"
                     update()
                 }
             }
@@ -631,7 +637,7 @@ internal class NoteActivity : Activity() {
                     addView(ProgressBar(context), dp(28), dp(28))
                     add(text("Sending…"), weight = 1f)
                 })
-                add(quiet("You can close this and carry on. It finishes in the background."))
+                add(quiet("You can close this. It will finish in the background."))
             }
             Page.SENT -> add(text("Sent").apply {
                 typeface = medium
@@ -639,8 +645,8 @@ internal class NoteActivity : Activity() {
             })
             else -> {
                 add(text(
-                    if (disconnected) "Your note is saved on this device. Connect again to send it."
-                    else "Your note is saved on this device and will be sent as soon as that works."
+                    if (disconnected) "Saved on this device. Connect again to send it."
+                    else "Saved on this device. Errata retries automatically when connected."
                 ))
                 add(problem(problem))
             }

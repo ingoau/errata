@@ -199,7 +199,7 @@
 								<button
 									class="link small"
 									onclick={() => (commentToDelete = entry.comment.id)}
-									aria-label="Delete this comment"
+									aria-label="Delete comment"
 								>
 									Delete
 								</button>
@@ -243,7 +243,7 @@
 <Confirm
 	bind:open={deleting}
 	title="Delete note #{note.id}?"
-	description="Its comments, logs and files are deleted too. This cannot be undone."
+	description="Its comments, logs and attachments will be permanently deleted."
 	action="Delete note"
 	onconfirm={async () => {
 		await api('DELETE', `notes/${note.id}`);
@@ -253,8 +253,8 @@
 />
 <Confirm
 	bind:open={() => commentToDelete !== null, (open) => !open && (commentToDelete = null)}
-	title="Delete your comment?"
-	description="Files attached to it are deleted too. This cannot be undone."
+	title="Delete comment?"
+	description="This comment and its attachments will be permanently deleted."
 	action="Delete comment"
 	onconfirm={async () => {
 		await api('DELETE', `comments/${commentToDelete}`);

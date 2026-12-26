@@ -14,18 +14,18 @@
 		// The client library sends the browser on to the MCP client when this succeeds.
 		const { error } = await authClient.oauth2.consent({ accept });
 		if (error) {
-			problem = error.message ?? 'That did not work. Start again from your MCP client.';
+			problem = error.message ?? 'Could not complete authorization. Start again from your MCP client.';
 			busy = false;
 		}
 	}
 </script>
 
 <Card title="Connect {data.client}?">
-	<p>It asks to use Errata as you, {data.me}. It will be able to:</p>
+	<p>{data.client} wants to access Errata as {data.me}. It will be able to:</p>
 	<ul>
-		<li>read every project’s notes, logs and files</li>
-		<li>change the status of notes</li>
-		<li>comment, signed “{data.byline}”</li>
+		<li>read notes, logs and attachments across all projects</li>
+		<li>change note status</li>
+		<li>add comments as “{data.byline}”</li>
 	</ul>
 	<dl class="small">
 		{#if data.publisher}
@@ -40,7 +40,7 @@
 		<button class="button primary" disabled={busy} onclick={() => answer(true)}>Approve</button>
 		<button class="button" disabled={busy} onclick={() => answer(false)}>Cancel</button>
 	</div>
-	<p class="muted small">Only approve this if you just started it. You can disconnect it in Settings.</p>
+	<p class="muted small">Only approve if you started this connection. You can disconnect it anytime in Settings.</p>
 </Card>
 
 <style>

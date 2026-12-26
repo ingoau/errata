@@ -11,11 +11,12 @@
 
 <Card title="Connect an app to Errata">
 	{#if code}
-		<p>This code belongs in your app, not in a browser. Copy it, then open Errata inside the app and paste it there.</p>
+		<p>Open Errata inside your app and paste this connection code there.</p>
 		<CopyText value={code} label="Connection code" />
 	{:else}
 		<p>
-			To connect an app, open its project in Errata, add a device, and scan or paste the code you get.
+			Open the app’s project in Errata, add a device, and scan or paste the connection code inside
+			the app.
 		</p>
 	{/if}
 </Card>

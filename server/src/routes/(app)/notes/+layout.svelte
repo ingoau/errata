@@ -83,7 +83,7 @@
 					label="Kind"
 					value={data.filter.kind ?? ''}
 					items={[
-						{ value: '', label: 'Any kind' },
+						{ value: '', label: 'All kinds' },
 						...kinds.map((kind) => ({ value: kind as string, label: kindLabel[kind] }))
 					]}
 					onchange={(kind) => apply({ kind })}
@@ -130,12 +130,18 @@
 									<span class="where">{note.projectName}</span>
 									<Time value={note.createdAt} />
 									{#if note.comments}
-										<span class="tally" title="{note.comments} comments">
+										<span
+											class="tally"
+											title="{note.comments} {note.comments === 1 ? 'comment' : 'comments'}"
+										>
 											<MessageSquare size={14} />{note.comments}
 										</span>
 									{/if}
 									{#if note.attachments}
-										<span class="tally" title="{note.attachments} files">
+										<span
+											class="tally"
+											title="{note.attachments} {note.attachments === 1 ? 'attachment' : 'attachments'}"
+										>
 											<Paperclip size={14} />{note.attachments}
 										</span>
 									{/if}
@@ -151,16 +157,16 @@
 		{:else}
 			<div class="empty">
 				{#if !data.projects.length}
-					<h2>Set up your first app</h2>
-					<p>Notes arrive from your own apps. Create a project for one, then connect a device.</p>
-					<a class="button primary" href="/projects">Create a project</a>
+					<h2>Create your first project</h2>
+					<p>Create a project for an app, then add a device to start sending notes.</p>
+					<a class="button primary" href="/projects">Create project</a>
 				{:else if filtered}
 					<p>No notes match these filters.</p>
 					<a class="button" href="/notes">Clear filters</a>
 				{:else if data.filter.status === 'open'}
-					<p>Nothing open. Notes you send from your apps show up here.</p>
+					<p>No open notes. Notes sent from your apps will appear here.</p>
 				{:else}
-					<p>No notes here yet.</p>
+					<p>No notes yet.</p>
 				{/if}
 			</div>
 		{/if}

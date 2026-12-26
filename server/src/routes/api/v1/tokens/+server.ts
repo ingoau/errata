@@ -10,7 +10,7 @@ export const POST: RequestHandler = async ({ locals, request }) => {
 		request,
 		z.object({
 			name: name('token'),
-			projects: z.array(z.string()).min(1, 'Choose at least one project').nullable(),
+			projects: z.array(z.string()).min(1, 'Select at least one project').nullable(),
 			canWrite: z.boolean()
 		})
 	);

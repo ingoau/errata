@@ -160,7 +160,7 @@ internal object Outbox {
             if (status in 200..299) return http.inputStream.bufferedReader().use { it.readText() }
             val message = runCatching {
                 JSONObject(http.errorStream.bufferedReader().use { it.readText() }).getString("message")
-            }.getOrDefault("The server answered $status")
+            }.getOrDefault("Server returned $status")
             throw SendException(message, status)
         } catch (error: IOException) {
             // Being offline explains itself. A rejected certificate or blocked plain HTTP does not.

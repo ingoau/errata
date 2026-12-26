@@ -7,7 +7,7 @@
 	let { data }: PageProps = $props();
 
 	let busy = $state(false);
-	let problem = $derived(data.failed ? 'Signing in did not work. Try again.' : '');
+	let problem = $derived(data.failed ? 'Sign-in failed. Try again.' : '');
 
 	async function signIn() {
 		busy = true;
@@ -32,9 +32,7 @@
 
 <Card title={data.oauth ? 'Sign in to connect your agent' : 'Sign in'}>
 	{#if data.unclaimed}
-		<p>
-			This server has no owner yet. Open the setup link that it printed in its logs when it started.
-		</p>
+		<p>This server has no owner yet. Open the setup link printed in the server logs.</p>
 	{:else}
 		<button class="button primary" onclick={signIn} disabled={busy}>
 			{#if data.mode === 'passkey'}
@@ -45,7 +43,7 @@
 		</button>
 		{#if problem}<p class="error" role="alert">{problem}</p>{/if}
 		{#if data.mode === 'passkey'}
-			<p class="muted small">New here? Ask the owner of this server for an invite link.</p>
+			<p class="muted small">Need access? Ask the server owner for an invite link.</p>
 		{/if}
 	{/if}
 </Card>

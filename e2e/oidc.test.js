@@ -79,7 +79,7 @@ test('groups decide who is an admin', async () => {
 	const ada = await signIn('ada');
 	await ada.waitForURL('**/notes');
 	await ada.goto(`${errata.url}/people`);
-	await ada.getByText('Your identity provider decides').waitFor();
+	await ada.getByText('Your identity provider manages access and admin roles').waitFor();
 	await ada.getByText('You, Admin').waitFor();
 	await screenshot(ada, '40-oidc-people');
 	const { project } = (await api(ada, 'POST', 'projects', { name: 'Shared' })).body;

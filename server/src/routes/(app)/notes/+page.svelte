@@ -8,7 +8,7 @@
 
 {#if data.notes.length}
 	<p class="muted">
-		Choose a note to read it, or press <kbd>J</kbd>. Press <kbd>?</kbd> for more shortcuts.
+		Select a note to read it, or press <kbd>J</kbd>. Press <kbd>?</kbd> for keyboard shortcuts.
 	</p>
 {/if}
 

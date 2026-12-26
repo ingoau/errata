@@ -90,7 +90,7 @@ test('a note written while the server is away is sent after a reload', async () 
 	const { page, context, dialog } = person;
 	await context.route(`${errata.url}/**`, (route) => route.abort());
 	await write(person, 'Written offline', 'hello');
-	await dialog.getByText('Your note is saved in this browser').waitFor();
+	await dialog.getByText('Saved in this browser.').waitFor();
 	await screenshot(page, '50-sdk-saved');
 	assert.equal(await queued(page), 1);
 
@@ -110,7 +110,7 @@ test('it is also sent as soon as the network is back, without a reload', async (
 	await dialog.waitFor({ state: 'detached' });
 	await context.setOffline(true);
 	await write(person, 'In a tunnel');
-	await dialog.getByText('Your note is saved in this browser').waitFor();
+	await dialog.getByText('Saved in this browser.').waitFor();
 	await dialog.getByRole('button', { name: 'Close' }).last().click();
 	await context.setOffline(false);
 	await arrived('In a tunnel');
@@ -126,7 +126,7 @@ test('the form opens even if the app was offline before it was ever used', async
 	await page.waitForLoadState('networkidle');
 	await context.setOffline(true);
 	await write(person, 'Offline from the start');
-	await dialog.getByText('Your note is saved in this browser').waitFor();
+	await dialog.getByText('Saved in this browser.').waitFor();
 	await context.setOffline(false);
 	await arrived('Offline from the start');
 	await context.close();
@@ -136,7 +136,7 @@ test('pending notes can be looked at, sent and deleted from the form', async () 
 	const phone = { viewport: { width: 360, height: 640 }, hasTouch: true, isMobile: true };
 	const person = await visitor(phone);
 	const { page, context, dialog } = person;
-	const saved = dialog.getByText('Your note is saved in this browser');
+	const saved = dialog.getByText('Saved in this browser.');
 	const close = dialog.getByRole('button', { name: 'Close' }).last();
 	await context.route(`${errata.url}/**`, (route) => route.abort());
 	await write(person, 'The pause button is hard to hit with wet hands');
@@ -160,12 +160,12 @@ test('pending notes can be looked at, sent and deleted from the form', async () 
 	const mistake = items.filter({ hasText: 'Written by mistake' });
 	await mistake.getByRole('button', { name: 'Delete' }).click();
 	assert.equal(await queued(page), 2, 'deleting asks first');
-	await mistake.getByRole('button', { name: 'Delete for good' }).click();
+	await mistake.getByRole('button', { name: 'Confirm delete' }).click();
 	await mistake.waitFor({ state: 'detached' });
 
 	await context.unroute(`${errata.url}/**`);
 	await dialog.getByRole('button', { name: 'Send now' }).click();
-	await dialog.getByText('Nothing is waiting to be sent').waitFor();
+	await dialog.getByText('No pending notes.').waitFor();
 	await arrived('The pause button is hard to hit with wet hands');
 	const { notes } = (await api(owner, 'GET', 'notes')).body;
 	assert.ok(!notes.some(({ title }) => title === 'Written by mistake'));
@@ -184,7 +184,7 @@ test('an upload that breaks halfway carries on without a duplicate', async () =>
 		route.request().method() === 'PUT' && ++uploads === 2 ? route.abort() : route.continue()
 	);
 	await write(person, 'Broken halfway', 'second file');
-	await dialog.getByText('Your note is saved in this browser').waitFor();
+	await dialog.getByText('Saved in this browser.').waitFor();
 	await page.reload();
 	const { note, count } = await arrived('Broken halfway');
 	assert.equal(note.attachments.length, 2);
@@ -203,9 +203,9 @@ test('after a device is revoked, its note goes out whole through the next connec
 		await route.continue();
 	});
 	await write(person, 'Revoked halfway', 'precious');
-	await dialog.getByText('Your note is saved in this browser').waitFor();
+	await dialog.getByText('Saved in this browser.').waitFor();
 	await dialog.getByRole('button', { name: 'Connect again' }).click();
-	await dialog.getByText('A note is waiting here').waitFor();
+	await dialog.getByText('1 pending note will be sent once you connect.').waitFor();
 	await dialog.getByLabel('Connection code').fill(otherCode);
 	await dialog.getByRole('button', { name: 'Connect', exact: true }).click();
 	await dialog.getByText('Sent').waitFor();

@@ -11,7 +11,7 @@ export async function api<T = void>(method: string, path: string, body?: unknown
 	});
 	if (response.status === 401) location.reload();
 	const result = response.status === 204 ? undefined : await response.json().catch(() => null);
-	if (!response.ok) throw new Error(result?.message ?? `The server answered ${response.status}`);
+	if (!response.ok) throw new Error(result?.message ?? `Server returned ${response.status}`);
 	return result as T;
 }
 
@@ -36,7 +36,7 @@ export async function uploadAll(files: File[], declared: Pick<Attachment, 'id'>[
 		});
 		if (!response.ok) {
 			const { message } = await response.json().catch(() => ({}));
-			throw new Error(`${file.name} was not uploaded: ${message ?? response.status}`);
+			throw new Error(`Could not upload ${file.name}: ${message ?? response.status}`);
 		}
 	}
 }

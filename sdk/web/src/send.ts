@@ -38,7 +38,7 @@ async function call(
 	if (!response.ok) {
 		const problem = await response.json().catch(() => null);
 		throw new SendError(
-			problem?.message ?? `The server answered ${response.status}`,
+			problem?.message ?? `Server returned ${response.status}`,
 			response.status
 		);
 	}

@@ -32,11 +32,11 @@ test('the owner claims the server with the link from the logs', async () => {
 	await screenshot(page, '01-claim');
 	await page.getByRole('button', { name: 'Create passkey' }).click();
 	await page.waitForURL('**/notes');
-	await page.getByText('Set up your first app').waitFor();
+	await page.getByText('Create your first project').waitFor();
 	await screenshot(page, '02-first-run');
 
 	await page.goto(link);
-	await page.getByText('This link does not work').waitFor();
+	await page.getByText('Invalid link').waitFor();
 });
 
 test('they can sign out and back in', async () => {
@@ -50,7 +50,7 @@ test('they can sign out and back in', async () => {
 
 test('a project and a device', async () => {
 	const { page } = owner;
-	await page.getByRole('link', { name: 'Create a project' }).click();
+	await page.getByRole('link', { name: 'Create project' }).click();
 	await page.getByLabel('Project name').fill('Tea timer');
 	await page.getByRole('button', { name: 'Create project' }).click();
 	await page.getByRole('heading', { name: 'Tea timer' }).waitFor();
@@ -78,7 +78,7 @@ test('a note from the example app', async () => {
 	const dialog = page.locator('errata-dialog');
 	await dialog.getByLabel('Connection code').fill('nonsense');
 	await dialog.getByRole('button', { name: 'Connect' }).click();
-	await dialog.getByText('That is not a connection code').waitFor();
+	await dialog.getByText('Invalid connection code').waitFor();
 	await screenshot(page, '04-sdk-connect');
 	await dialog.getByLabel('Connection code').fill(code);
 	await dialog.getByRole('button', { name: 'Connect' }).click();

@@ -27,7 +27,7 @@ export function listPeople(actor: Actor): Person[] {
 
 function requirePasskeyMode() {
 	if (getConfig().auth.mode !== 'passkey') {
-		error(400, 'Your identity provider controls who has access');
+		error(400, 'Your identity provider manages access in OIDC mode');
 	}
 }
 
@@ -52,9 +52,9 @@ export const cancelInvite = (id: string) => run(`delete from link where kind = '
 export function removePerson(actor: Actor, id: string) {
 	requirePasskeyMode();
 	const person = get<{ role: string }>('select role from user where id = ? and removedAt is null', id);
-	if (!person) error(404, 'No such person');
+	if (!person) error(404, 'Person not found');
 	if (id === actor.user.id || person.role === 'owner') {
-		error(400, 'Make somebody else the owner before removing this account');
+		error(400, 'Transfer ownership before removing the owner');
 	}
 	const now = Date.now();
 	transaction(() => {
@@ -77,11 +77,11 @@ export function removePerson(actor: Actor, id: string) {
 
 export function transferOwnership(actor: Actor, id: string) {
 	requirePasskeyMode();
-	if (actor.user.role !== 'owner') error(403, 'Only the owner can hand over ownership');
+	if (actor.user.role !== 'owner') error(403, 'Only the owner can transfer ownership');
 	if (id === actor.user.id) error(400, 'You are already the owner');
 	transaction(() => {
 		if (!run(`update user set role = 'owner' where id = ? and removedAt is null`, id)) {
-			error(404, 'No such person');
+			error(404, 'Person not found');
 		}
 		run(`update user set role = 'member' where id = ?`, actor.user.id);
 	});
@@ -135,7 +135,7 @@ export function createToken(
 
 export function deleteToken(actor: Actor, id: string) {
 	if (!run('delete from user_token where id = ? and user_id = ?', id, actor.user.id)) {
-		error(404, 'No such token');
+		error(404, 'Token not found');
 	}
 }
 
@@ -164,7 +164,7 @@ export function disconnectApp(actor: Actor, id: string) {
 		id,
 		actor.user.id
 	);
-	if (!consent) error(404, 'No such app');
+	if (!consent) error(404, 'Connected agent not found');
 	transaction(() => {
 		for (const table of ['oauthConsent', 'oauthAccessToken', 'oauthRefreshToken']) {
 			run(

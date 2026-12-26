@@ -1,4 +1,4 @@
-# The address people and apps use to reach this server. Passkeys need HTTPS, except on localhost.
+# Public URL of this server. Passkeys require HTTPS (except on localhost).
 url = "https://errata.example.com"
 
 # port = 3000
@@ -18,4 +18,4 @@ mode = "passkey"               # or "oidc"
 # admin_group = "errata-admins"
 # groups_claim = "groups"
 # scopes = ["openid", "profile", "email", "offline_access"]
-# recheck_minutes = 15         # how soon someone removed there loses access here
+# recheck_minutes = 15         # how often to recheck access with the identity provider

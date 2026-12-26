@@ -5,7 +5,7 @@
 <svelte:head><title>{page.status} – Errata</title></svelte:head>
 
 <main class="page stack">
-	<h1>{page.status === 404 ? 'There is nothing here' : 'Something went wrong'}</h1>
+	<h1>{page.status === 404 ? 'Page not found' : 'Something went wrong'}</h1>
 	<p>{page.error?.message}</p>
-	<a class="button" href="/">Go to your notes</a>
+	<a class="button" href="/">Back to notes</a>
 </main>

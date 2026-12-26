@@ -38,7 +38,7 @@ test('inviting somebody', async () => {
 	await mate.goto(link);
 	await mate.getByLabel('Your name').fill('ingo');
 	await mate.getByRole('button', { name: 'Create passkey' }).click();
-	await mate.getByText('Somebody here already uses that name').waitFor();
+	await mate.getByText('That name is already taken').waitFor();
 	await joinWith(person, link, 'Sam');
 
 	await owner.reload();
@@ -46,7 +46,7 @@ test('inviting somebody', async () => {
 	await screenshot(owner, '30-people');
 	assert.equal((await api(mate, 'POST', 'invites')).status, 403);
 	await mate.goto(`${errata.url}/people`);
-	await mate.getByText('The owner invites and removes people.').waitFor();
+	await mate.getByText('Only the owner can invite or remove people.').waitFor();
 	assert.equal(await mate.getByRole('button', { name: 'Invite someone' }).count(), 0);
 });
 
@@ -197,7 +197,7 @@ test('handing over ownership, and recovering a lost passkey', async () => {
 	await owner.getByRole('button', { name: 'Actions for Alex' }).click();
 	await owner.getByRole('menuitem', { name: 'Make owner' }).click();
 	await owner.getByRole('button', { name: 'Make owner' }).click();
-	await owner.getByText('The owner invites and removes people.').waitFor();
+	await owner.getByText('Only the owner can invite or remove people.').waitFor();
 	assert.equal((await api(owner, 'POST', 'invites')).status, 403);
 	assert.equal((await api(alex.page, 'POST', 'invites')).status, 201);
 
@@ -209,5 +209,5 @@ test('handing over ownership, and recovering a lost passkey', async () => {
 	await laptop.page.goto(`${errata.url}/people`);
 	await laptop.page.getByRole('button', { name: 'Invite someone' }).waitFor();
 	await laptop.page.goto(link);
-	await laptop.page.getByText('This link does not work').waitFor();
+	await laptop.page.getByText('Invalid link').waitFor();
 });

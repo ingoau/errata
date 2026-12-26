@@ -40,7 +40,7 @@ export function declareAttachments(
 ) {
 	for (const file of files) {
 		if (file.size > maxSize()) {
-			error(413, `${file.name} is larger than the ${getConfig().max_attachment_mb} MB limit`);
+			error(413, `${file.name} exceeds the ${getConfig().max_attachment_mb} MB limit`);
 		}
 		run(
 			`insert into attachment (id, note_id, comment_id, kind, name, type, size, created_by, created_at)
@@ -96,7 +96,7 @@ export function listAttachments(actor: Actor, noteId: number): Attachment[] {
 
 export function findAttachment(actor: Actor, id: string): AttachmentRow {
 	const row = get<AttachmentRow>(`${select} where a.id = ?`, id);
-	if (!row || !canSeeProject(actor, row.projectId)) error(404, 'No such attachment');
+	if (!row || !canSeeProject(actor, row.projectId)) error(404, 'Attachment not found');
 	return row;
 }
 
@@ -125,7 +125,7 @@ export async function upload(actor: Actor, id: string, body: ReadableStream | nu
 	} catch (cause) {
 		await rm(temporary, { force: true });
 		if (size > limit) {
-			error(413, `Files can be at most ${getConfig().max_attachment_mb} MB`);
+			error(413, `Attachments can be at most ${getConfig().max_attachment_mb} MB`);
 		}
 		throw cause;
 	}
@@ -151,7 +151,7 @@ const text = /^(text\/|application\/(json|xml|x-ndjson|yaml|toml)\b)/;
 export const isText = (type: string) => text.test(type);
 
 export function serve(row: AttachmentRow, request: Request): Response {
-	if (!row.uploadedAt) error(404, 'This file has not finished uploading');
+	if (!row.uploadedAt) error(404, 'This attachment has not finished uploading');
 	const type = inline.test(row.type)
 		? row.type
 		: isText(row.type)

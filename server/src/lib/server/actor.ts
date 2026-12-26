@@ -130,7 +130,7 @@ export const isAdmin = (actor: Actor) => actor.user.role !== 'member';
 /** Any signed-in person or user token, but not a device token. */
 export function requireUser(actor: Actor | null): Actor {
 	if (!actor) error(401, 'Sign in, or send a valid token as "Authorization: Bearer …"');
-	if (actor.type === 'device') error(403, 'Device tokens can only submit notes');
+	if (actor.type === 'device') error(403, 'Device tokens can only send notes');
 	return actor;
 }
 
@@ -143,7 +143,7 @@ export function requireWriter(actor: Actor | null): Actor {
 /** For managing people, tokens and whole projects, which tokens and agents cannot do. */
 export function requireSession(actor: Actor | null): Actor {
 	const user = requireUser(actor);
-	if (user.type !== 'session') error(403, 'This needs a signed-in person, not a token');
+	if (user.type !== 'session') error(403, 'This action requires a browser session, not a token');
 	return user;
 }
 

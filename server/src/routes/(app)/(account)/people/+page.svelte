@@ -42,9 +42,9 @@
 		{/if}
 	</div>
 	{#if data.mode === 'oidc'}
-		<p class="muted">Your identity provider decides who can sign in and who is an admin.</p>
+		<p class="muted">Your identity provider manages access and admin roles.</p>
 	{:else if !data.canManage}
-		<p class="muted">The owner invites and removes people.</p>
+		<p class="muted">Only the owner can invite or remove people.</p>
 	{/if}
 	{#if problem}<p class="error" role="alert">{problem}</p>{/if}
 
@@ -54,7 +54,7 @@
 				<div>
 					<strong>{person.name}</strong>
 					<span class="muted small">
-						{[person.me && 'You', roles[person.role], person.suspended && 'Signed out by your identity provider']
+						{[person.me && 'You', roles[person.role], person.suspended && 'Suspended by identity provider']
 							.filter(Boolean)
 							.join(', ')}
 					</span>
@@ -86,12 +86,12 @@
 			<ul class="list">
 				{#each data.invites as item (item.id)}
 					<li>
-						<span>Created <Time value={item.createdAt} />, works for a week</span>
+						<span>Created <Time value={item.createdAt} /> (expires after 7 days)</span>
 						<button
 							class="button"
 							onclick={() => api('DELETE', `invites/${item.id}`).then(() => refreshAll())}
 						>
-							Cancel link
+							Cancel invite
 						</button>
 					</li>
 				{/each}
@@ -104,16 +104,16 @@
 	bind:open={inviteOpen}
 	sticky
 	title="Invite link"
-	description="Send this to one person. It works once, for a week, and lets them choose a name and create a passkey."
+	description="Single-use link, valid for 7 days. Send it to one person so they can set up a passkey."
 >
 	<CopyText value={inviteUrl} label="Invite link" />
-	<p class="muted small note">This is the only time the link is shown.</p>
+	<p class="muted small note">Copy it now. It won’t be shown again.</p>
 </Modal>
 
 <Confirm
 	bind:open={() => removing !== null, (open) => !open && (removing = null)}
 	title="Remove {removing?.name}?"
-	description="They are signed out everywhere, and their devices, API tokens and connected agents stop working now. Their notes and comments stay."
+	description="They’ll be signed out immediately, and their devices, API tokens and agents will stop working. Their notes and comments will stay."
 	action="Remove {removing?.name}"
 	onconfirm={async () => {
 		await api('DELETE', `people/${removing!.id}`);
@@ -123,7 +123,7 @@
 <Confirm
 	bind:open={() => promoting !== null, (open) => !open && (promoting = null)}
 	title="Make {promoting?.name} the owner?"
-	description="You become an ordinary member. Only {promoting?.name} can give ownership back."
+	description="You’ll become a member. Only {promoting?.name} can make you owner again."
 	action="Make owner"
 	danger={false}
 	onconfirm={async () => {

@@ -19,7 +19,7 @@ export const GET: RequestHandler = ({ locals, params, request, url }) => {
 
 /** The raw bytes of a file that a note or comment declared earlier. */
 export const PUT: RequestHandler = async ({ locals: { actor }, params, request }) => {
-	if (!actor) error(401, 'This connection code is not valid or was revoked');
+	if (!actor) error(401, 'This connection code is invalid or revoked');
 	if (!actor.canWrite) error(403, 'This token is read-only');
 	await upload(actor, params.id, request.body);
 	return done();

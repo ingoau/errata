@@ -9,10 +9,10 @@
 
 <div class="page">
 	{#if data.projects.length}
-		<p class="muted">Choose a project to see its devices.</p>
+		<p class="muted">Select a project to view its devices.</p>
 	{:else}
 		<h1>Create your first project</h1>
-		<p>A project is one of your apps. Notes and devices belong to a project.</p>
+		<p>Each project represents an app and holds its devices and notes.</p>
 		<CreateProject />
 	{/if}
 </div>

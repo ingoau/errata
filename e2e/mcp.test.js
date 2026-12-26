@@ -147,7 +147,7 @@ test('reading notes', async () => {
 
 	const missing = await client.callTool({ name: 'get_note', arguments: { note_id: 999 } });
 	assert.ok(missing.isError);
-	assert.match(textOf(missing), /There is no note #999/);
+	assert.match(textOf(missing), /Note #999 not found/);
 });
 
 test('changing notes is credited to the agent', async () => {

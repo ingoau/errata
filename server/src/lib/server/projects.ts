@@ -26,13 +26,13 @@ export function listProjects(actor: Actor): Project[] {
 
 export function getProject(actor: Actor, id: string): Project {
 	const row = get<ProjectRow>(`${selectProject} where p.id = ?`, id);
-	if (!row || !canSeeProject(actor, id)) error(404, 'No such project');
+	if (!row || !canSeeProject(actor, id)) error(404, 'Project not found');
 	return toProject(row, actor);
 }
 
 export function createProject(actor: Actor, name: string): Project {
 	// A token limited to some projects would not be able to see the one it just made.
-	if (actor.projects) error(403, 'This token is limited to certain projects');
+	if (actor.projects) error(403, 'This token can only access selected projects');
 	const id = newId();
 	run(
 		'insert into project (id, name, created_by, created_at) values (?, ?, ?, ?)',
@@ -101,9 +101,9 @@ export function createDevice(actor: Actor, projectId: string, name: string) {
 /** Stops the token working. The row stays so that notes still say which device sent them. */
 export function revokeDevice(actor: Actor, id: string) {
 	const device = get<DeviceRow>(`${selectDevice} and d.id = ?`, id);
-	if (!device || !canSeeProject(actor, device.projectId)) error(404, 'No such device');
+	if (!device || !canSeeProject(actor, device.projectId)) error(404, 'Device not found');
 	if (device.creatorId !== actor.user.id) {
-		error(403, `Only ${device.createdBy}, who added this device, can revoke it`);
+		error(403, `Only ${device.createdBy} can revoke this device`);
 	}
 	run('update device set revoked_at = ? where id = ?', Date.now(), id);
 }

@@ -61,10 +61,10 @@
 	<section class="section">
 		<h2>Agents</h2>
 		<p>
-			Add this address to an MCP client such as Claude Code, then press authenticate. The agent can
-			read notes, change their status and comment.
+			Add this URL to an MCP client such as Claude Code, then authenticate. Connected agents can
+			read notes, change their status and add comments.
 		</p>
-		<CopyText value={data.mcpUrl} label="MCP address" />
+		<CopyText value={data.mcpUrl} label="MCP URL" />
 		{#if data.apps.length}
 			<ul class="list">
 				{#each data.apps as app (app.id)}
@@ -77,10 +77,11 @@
 						</div>
 						<button
 							class="button danger"
+							aria-label="Disconnect {app.name}"
 							onclick={() =>
 								(removing = {
 									title: `Disconnect ${app.name}?`,
-									description: 'It loses access now. You can connect it again at any time.',
+									description: 'It will lose access immediately. You can reconnect it anytime.',
 									action: 'Disconnect',
 									run: () => api('DELETE', `apps/${app.id}`)
 								})}
@@ -110,10 +111,11 @@
 						{#if data.passkeys.length > 1}
 							<button
 								class="button danger"
+								aria-label="Delete {passkey.name}"
 								onclick={() =>
 									(removing = {
 										title: `Delete ${passkey.name}?`,
-										description: 'You can no longer sign in with it.',
+										description: 'You won’t be able to sign in with this passkey.',
 										action: 'Delete passkey',
 										run: async () => {
 											const { error } = await authClient.passkey.deletePasskey({ id: passkey.id });
@@ -149,10 +151,11 @@
 						</div>
 						<button
 							class="button danger"
+							aria-label="Delete {item.name}"
 							onclick={() =>
 								(removing = {
 									title: `Delete ${item.name}?`,
-									description: 'Anything using this token stops working now.',
+									description: 'Anything using this token will lose access immediately.',
 									action: 'Delete token',
 									run: () => api('DELETE', `tokens/${item.id}`)
 								})}
@@ -163,7 +166,7 @@
 				{/each}
 			</ul>
 		{:else}
-			<p class="muted">For scripts that use the REST API as you.</p>
+			<p class="muted">Create a token for scripts that use the REST API.</p>
 		{/if}
 	</section>
 </div>
@@ -171,14 +174,14 @@
 <Modal
 	bind:open={creating}
 	sticky={token !== ''}
-	title={token ? 'Your new token' : 'New API token'}
+	title={token ? 'API token created' : 'New API token'}
 	onclose={() => (token = '')}
 >
 	{#if token}
 		<div class="stack">
 			<CopyText value={token} label="API token" />
 			<p class="muted small">
-				This is the only time it is shown. Send it as <code>Authorization: Bearer …</code>
+				Copy it now. It won’t be shown again. Send it as <code>Authorization: Bearer …</code>.
 			</p>
 			<button class="button primary" onclick={() => (creating = false)}>Done</button>
 		</div>
@@ -195,8 +198,8 @@
 			</fieldset>
 			<fieldset>
 				<legend>Projects</legend>
-				<label><input type="radio" bind:group={scope} value="all" /> All, including new ones</label>
-				<label><input type="radio" bind:group={scope} value="some" /> Only some</label>
+				<label><input type="radio" bind:group={scope} value="all" /> All projects, including future ones</label>
+				<label><input type="radio" bind:group={scope} value="some" /> Selected projects</label>
 				{#if scope === 'some'}
 					<div class="projects">
 						{#each data.projects as project (project.id)}

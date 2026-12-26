@@ -28,7 +28,9 @@ async function serve() {
 
 function ownerLink() {
 	if (getConfig().auth.mode !== 'passkey') {
-		throw new Error('Owner links are for passkey mode. In OIDC mode, use your identity provider.');
+		throw new Error(
+			'Owner links only work in passkey mode. In OIDC mode, manage access in your identity provider.'
+		);
 	}
 	const owner = get<{ id: string; name: string }>(
 		`select id, name from user where role = 'owner' and removedAt is null`
@@ -38,7 +40,7 @@ function ownerLink() {
 		console.log(`  ${createLink('setup').url}\n`);
 		return;
 	}
-	console.log(`Open this link within a day to add a new passkey for ${owner.name}:\n`);
+	console.log(`Open this link within 24 hours to add a new passkey for ${owner.name}:\n`);
 	console.log(`  ${createLink('recover', { userId: owner.id }).url}\n`);
 }
 
@@ -48,8 +50,8 @@ try {
 	else if (command === 'owner-link') ownerLink();
 	else {
 		console.log(`Usage:
-  errata serve        Start the server (the default)
-  errata owner-link   Print a one-time link that adds a passkey for the owner`);
+  errata serve        Start the server (default)
+  errata owner-link   Print a one-time link to claim the server or add an owner passkey`);
 		process.exitCode = command === 'help' || command === '--help' ? 0 : 1;
 	}
 } catch (error) {

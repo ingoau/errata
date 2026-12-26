@@ -101,7 +101,7 @@
 		problem = '';
 		const connection = store.parseCode(code);
 		if (!connection) {
-			problem = 'That is not a connection code. It looks like https://…/connect#ed_…';
+			problem = 'Invalid connection code. It should look like https://…/connect#ed_…';
 			return;
 		}
 		busy = true;
@@ -126,7 +126,7 @@
 		const added = [...list];
 		const tooBig = added.filter((file) => file.size > limit);
 		problem = tooBig.length
-			? `${tooBig.map((file) => file.name).join(', ')} is larger than the ${Math.round(limit / 1048576)} MB limit`
+			? `${tooBig.map((file) => file.name).join(', ')} ${tooBig.length === 1 ? 'exceeds' : 'exceed'} the ${Math.round(limit / 1048576)} MB limit.`
 			: '';
 		files = [...files, ...added.filter((file) => file.size <= limit)];
 	}
@@ -162,7 +162,7 @@
 				}
 			});
 		} catch (error) {
-			problem = `This browser could not save the note, so keep this open and try again. ${error}`;
+			problem = `Could not save the note in this browser. Keep this open and try again. (${error})`;
 			return;
 		} finally {
 			busy = false;
@@ -222,7 +222,7 @@
 
 	{#if view === 'connect'}
 		<form onsubmit={connect}>
-			<p>In Errata, open this app’s project and add a device. Then paste the code it gives you.</p>
+			<p>Open this app’s project in Errata, add a device, and paste the connection code.</p>
 			<label>
 				<span>Connection code</span>
 				<!-- svelte-ignore a11y_autofocus (this is a modal dialog) -->
@@ -237,7 +237,7 @@
 			</label>
 			{#if pending.length}
 				<p class="quiet">
-					{pending.length === 1 ? 'A note is' : `${pending.length} notes are`} waiting here and will be sent once you connect.
+					{pending.length === 1 ? '1 pending note' : `${pending.length} pending notes`} will be sent once you connect.
 				</p>
 			{/if}
 			{#if problem}<p class="problem" role="alert">{problem}</p>{/if}
@@ -265,7 +265,7 @@
 				rows="4"
 				maxlength="100000"
 				aria-label="Note"
-				placeholder="What is wrong, or what would be better?"
+				placeholder="Describe the bug or idea"
 				bind:value={body}
 				oninput={() => store.saveDraft(body)}
 				onkeydown={(event) => {
@@ -319,15 +319,15 @@
 			</footer>
 			<p class="quiet">
 				{target ? `Goes to ${target.project} as ${target.device}.` : 'Connected to Errata.'}
-				<button type="button" class="link" onclick={() => show('connect')}>Change</button>
+				<button type="button" class="link" aria-label="Change connection" onclick={() => show('connect')}>Change</button>
 			</p>
 		</form>
 	{:else if view === 'pending'}
 		<div class="result">
 			<p>
 				{pending.length
-					? 'These are saved in this browser and will be sent as soon as that works.'
-					: 'Nothing is waiting to be sent.'}
+					? 'Saved in this browser. Errata retries automatically when connected.'
+					: 'No pending notes.'}
 			</p>
 			<ul class="pending">
 				{#each pending as { id, note, files } (id)}
@@ -339,8 +339,13 @@
 									{files.length} {files.length === 1 ? 'attachment' : 'attachments'}{/if}
 							</span>
 						</div>
-						<button type="button" class={['link', { danger: deleting === id }]} onclick={() => remove(id)}>
-							{deleting === id ? 'Delete for good' : 'Delete'}
+						<button
+							type="button"
+							class={['link', { danger: deleting === id }]}
+							aria-label="{deleting === id ? 'Confirm delete' : 'Delete'} {note.body.trim().split('\n')[0]}"
+							onclick={() => remove(id)}
+						>
+							{deleting === id ? 'Confirm delete' : 'Delete'}
 						</button>
 					</li>
 				{/each}
@@ -358,14 +363,14 @@
 	{:else}
 		<div class="result" role="status">
 			{#if view === 'sending'}
-				<p>Sending… You can close this and carry on. It finishes in the background.</p>
+				<p>Sending… You can close this. It will finish in the background.</p>
 			{:else if view === 'sent'}
 				<p class="sent">
 					<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M5 13l4.500 4.500L19 7.500" /></svg>
 					Sent
 				</p>
 			{:else}
-				<p>Your note is saved in this browser and will be sent as soon as that works.</p>
+				<p>Saved in this browser. Errata retries automatically when connected.</p>
 				<p class="problem">{problem}</p>
 				<footer>
 					<button type="button" onclick={() => show('connect')}>Connect again</button>
