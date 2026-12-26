@@ -38,7 +38,7 @@
 							<Dialog.Overlay class="modal-overlay lightbox-overlay fade" />
 							<Dialog.Content class="lightbox fade" aria-label={file.name}>
 								<Dialog.Close class="lightbox-close" aria-label="Close"><X size={22} /></Dialog.Close>
-								<img src={file.url} alt={file.name} />
+								<img class="grow" src={file.url} alt={file.name} />
 							</Dialog.Content>
 						</Dialog.Portal>
 					</Dialog.Root>
@@ -65,7 +65,7 @@
 					<FileDown size={18} />
 					<a href={file.url} download={file.name}>{file.name}</a>
 				{:else}
-					<LoaderCircle size={18} />
+					<LoaderCircle class="spin" size={18} />
 					<span>{file.name}</span>
 				{/if}
 				<span class="muted small">

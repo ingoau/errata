@@ -65,7 +65,7 @@
 							<Ellipsis size={20} />
 						</DropdownMenu.Trigger>
 						<DropdownMenu.Portal>
-							<DropdownMenu.Content class="menu fade" sideOffset={4} align="end">
+							<DropdownMenu.Content class="menu grow" sideOffset={4} align="end">
 								<DropdownMenu.Item class="menu-item" onSelect={() => (promoting = person)}>
 									Make owner
 								</DropdownMenu.Item>

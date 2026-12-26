@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
+	import { onMount, tick } from 'svelte';
 	import { deviceInfo, type Capture } from './dialog.ts';
 	import { discard, flush, lookUp, SendError, uuid } from './send.ts';
 	import * as store from './store.ts';
@@ -40,6 +40,7 @@
 	let withLogs = $state(true);
 	let files = $state.raw<File[]>([]);
 	let dragging = $state(false);
+	let closing = $state(false);
 
 	// svelte-ignore state_referenced_locally (the capture never changes while the form is open)
 	const screenshotUrl = capture.screenshot && URL.createObjectURL(capture.screenshot);
@@ -50,6 +51,15 @@
 		if (view === 'write') void checkConnection();
 		return () => screenshotUrl && URL.revokeObjectURL(screenshotUrl);
 	});
+
+	/** Closes the form once it has shrunk away, or at once for people who prefer less motion. */
+	async function close() {
+		if (closing) return;
+		closing = true;
+		await tick();
+		await Promise.allSettled(dialog.getAnimations().map(({ finished }) => finished));
+		dialog.close();
+	}
 
 	/** Runs alongside writing, so that a revoked code is noticed before the note is sent. */
 	async function checkConnection() {
@@ -201,15 +211,21 @@
 			}
 		}
 		view = 'sent';
-		setTimeout(() => dialog?.close(), 1200);
+		setTimeout(() => dialog && close(), 1200);
 	}
 </script>
 
 <dialog
 	bind:this={dialog}
-	class={{ dragging }}
+	class={{ dragging, closing }}
 	aria-labelledby="title"
 	onclose={onclosed}
+	oncancel={(event) => {
+		// Closing the file picker without choosing anything is also a cancel event.
+		if (event.target !== event.currentTarget) return;
+		event.preventDefault();
+		void close();
+	}}
 	ondragover={(event) => {
 		event.preventDefault();
 		dragging = view === 'write';
@@ -228,7 +244,7 @@
 				{pending.length} pending<i> {pending.length === 1 ? 'note' : 'notes'}</i>
 			</button>
 		{/if}
-		<button type="button" class="close" aria-label="Close" onclick={() => dialog.close()}>
+		<button type="button" class="close" aria-label="Close" onclick={close}>
 			<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
 				<path d="M6 6l12 12M18 6L6 18" />
 			</svg>
@@ -381,7 +397,7 @@
 				<p>Sending… You can close this. It will finish in the background.</p>
 			{:else if view === 'sent'}
 				<p class="sent">
-					<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M5 13l4.500 4.500L19 7.500" /></svg>
+					<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path pathLength="1" d="M5 13l4.500 4.500L19 7.500" /></svg>
 					Sent
 				</p>
 			{:else}
@@ -389,7 +405,7 @@
 				<p class="problem">{problem}</p>
 				<footer>
 					<button type="button" class={{ primary: disconnected }} onclick={() => show('connect')}>Connect again</button>
-					<button type="button" class={{ primary: !disconnected }} onclick={() => dialog.close()}>Close</button>
+					<button type="button" class={{ primary: !disconnected }} onclick={close}>Close</button>
 				</footer>
 			{/if}
 		</div>
@@ -410,6 +426,8 @@
 		--accent: #e0322a;
 		--on-accent: #ffffff;
 		--red: light-dark(#c4261d, #ff8078);
+		--rim: light-dark(transparent, #36363b); /* The shadow is lost on dark pages. */
+		--shift: 0 0.5rem;
 
 		box-sizing: border-box;
 		width: 100%;
@@ -417,7 +435,7 @@
 		max-height: calc(100dvh - 1.5rem);
 		padding: 1rem 1.25rem 1.25rem;
 		overflow-y: auto;
-		border: 0;
+		border: 1px solid var(--rim);
 		border-radius: 14px;
 		background: var(--paper);
 		box-shadow: 0 12px 48px rgb(0 0 0 / 0.3);
@@ -428,6 +446,81 @@
 
 	dialog::backdrop {
 		background: rgb(0 0 0 / 0.5);
+	}
+
+	@media (prefers-reduced-motion: no-preference) {
+		dialog {
+			animation: grow 0.24s cubic-bezier(0.25, 0.8, 0.3, 1);
+		}
+
+		dialog::backdrop {
+			animation: appear 0.24s ease-out;
+		}
+
+		dialog.closing {
+			animation: shrink 0.13s ease-in forwards;
+		}
+
+		dialog.closing::backdrop {
+			animation: vanish 0.13s ease-in forwards;
+		}
+
+		button,
+		.button,
+		.kinds span,
+		.shot img {
+			transition:
+				background-color 0.12s,
+				color 0.12s,
+				opacity 0.12s,
+				scale 0.12s;
+		}
+
+		button:active:not(:disabled, .link),
+		.button:active,
+		.kinds label:active span {
+			scale: 0.96;
+		}
+
+		/* The tick is written, rather than just being there. */
+		.sent path {
+			stroke-dasharray: 1;
+			animation: write 0.3s 0.05s ease-out backwards;
+		}
+	}
+
+	@keyframes grow {
+		from {
+			opacity: 0;
+			scale: 0.92;
+			translate: var(--shift);
+		}
+	}
+
+	@keyframes shrink {
+		to {
+			opacity: 0;
+			scale: 0.92;
+			translate: var(--shift);
+		}
+	}
+
+	@keyframes appear {
+		from {
+			opacity: 0;
+		}
+	}
+
+	@keyframes vanish {
+		to {
+			opacity: 0;
+		}
+	}
+
+	@keyframes write {
+		from {
+			stroke-dashoffset: 1;
+		}
 	}
 
 	dialog.dragging {
@@ -707,10 +800,14 @@
 
 	@media (max-width: 30rem) {
 		dialog {
+			--shift: 0 2.5rem;
+
 			max-width: 100%;
 			padding-bottom: calc(1.25rem + env(safe-area-inset-bottom));
 			margin: auto 0 0;
+			border-width: 1px 0 0;
 			border-radius: 14px 14px 0 0;
+			transform-origin: bottom;
 		}
 	}
 </style>

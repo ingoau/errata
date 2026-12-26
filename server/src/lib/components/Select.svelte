@@ -29,7 +29,7 @@
 		<ChevronDown size={16} />
 	</Select.Trigger>
 	<Select.Portal>
-		<Select.Content class="menu fade" sideOffset={4} align="start">
+		<Select.Content class="menu grow" sideOffset={4} align="start">
 			<Select.Viewport>
 				{#each items as item (item.value)}
 					<Select.Item class="menu-item" value={item.value} label={item.label}>
@@ -58,12 +58,24 @@
 			color: var(--graphite);
 		}
 
+		@media (prefers-reduced-motion: no-preference) {
+			.select > svg {
+				transition: rotate 0.18s;
+			}
+		}
+
+		.select[data-state='open'] > svg {
+			rotate: 0.5turn;
+		}
+
 		.select > span {
 			overflow: hidden;
 			text-overflow: ellipsis;
 		}
 
 		.menu {
+			--grow-from: 0.85;
+
 			z-index: 30;
 			min-width: max(11rem, var(--bits-select-anchor-width, 0px));
 			max-width: calc(100vw - 1rem);
@@ -73,8 +85,12 @@
 			border: 1px solid var(--line);
 			border-radius: 10px;
 			background: var(--paper);
-			box-shadow: 0 6px 24px rgb(0 0 0 / 0.18);
+			box-shadow: 0 8px 28px rgb(0 0 0 / 0.16);
 			outline: none;
+			transform-origin: var(
+				--bits-select-content-transform-origin,
+				var(--bits-dropdown-menu-content-transform-origin)
+			);
 		}
 
 		.menu-item {

@@ -2,6 +2,7 @@
 	import { CircleUserRound } from '@lucide/svelte';
 	import { DropdownMenu } from 'bits-ui';
 	import type { Snippet } from 'svelte';
+	import { browser } from '$app/env';
 	import { afterNavigate, goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { authClient } from '#lib/auth-client.ts';
@@ -46,15 +47,15 @@
 		if (document.activeElement === document.body) main.focus({ preventScroll: true });
 	});
 
-	const keys = [
-		['J', 'Next item'],
-		['K', 'Previous item'],
-		['Enter', 'Write a comment'],
-		['Ctrl or Cmd + Enter', 'Submit note or comment'],
-		['1, 2, 3', 'Set status: open, in progress, done'],
-		['N', 'New note'],
-		['/', 'Search'],
-		['Esc', 'Leave field, or close note']
+	const keys: [string[], string][] = [
+		[['J'], 'Next item'],
+		[['K'], 'Previous item'],
+		[['Enter'], 'Write a comment'],
+		[[browser && /Mac|iP/.test(navigator.platform) ? '⌘ Enter' : 'Ctrl Enter'], 'Submit note or comment'],
+		[['1', '2', '3'], 'Set status: open, in progress, done'],
+		[['N'], 'New note'],
+		[['/'], 'Search'],
+		[['Esc'], 'Leave field, or close note']
 	];
 
 	async function signOut() {
@@ -82,7 +83,7 @@
 					<CircleUserRound size={22} />
 				</DropdownMenu.Trigger>
 				<DropdownMenu.Portal>
-					<DropdownMenu.Content class="menu fade" sideOffset={4} align="end">
+					<DropdownMenu.Content class="menu grow" sideOffset={4} align="end">
 						<p class="who">
 							<strong>{page.data.me.name}</strong>
 							{#if page.data.me.role !== 'member'}<span class="muted small">{page.data.me.role}</span>{/if}
@@ -94,9 +95,9 @@
 							People
 						</DropdownMenu.Item>
 						<DropdownMenu.Item class="menu-item keyboard" onSelect={() => (helping = true)}>
-						Keyboard shortcuts
-					</DropdownMenu.Item>
-					<DropdownMenu.Item class="menu-item" onSelect={signOut}>Sign out</DropdownMenu.Item>
+							Keyboard shortcuts
+						</DropdownMenu.Item>
+						<DropdownMenu.Item class="menu-item" onSelect={signOut}>Sign out</DropdownMenu.Item>
 					</DropdownMenu.Content>
 				</DropdownMenu.Portal>
 			</DropdownMenu.Root>
@@ -108,9 +109,9 @@
 
 <Modal bind:open={helping} title="Keyboard shortcuts">
 	<dl>
-		{#each keys as [key, action] (key)}
+		{#each keys as [names, action] (action)}
 			<div>
-				<dt><kbd>{key}</kbd></dt>
+				<dt>{#each names as name (name)}<kbd>{name}</kbd>{/each}</dt>
 				<dd>{action}</dd>
 			</div>
 		{/each}
@@ -192,11 +193,17 @@
 
 	dl > div {
 		display: grid;
-		grid-template-columns: 9.5rem minmax(0, 1fr);
+		grid-template-columns: 6rem minmax(0, 1fr);
+		align-items: baseline;
 		gap: 1rem;
 	}
 
-	.side {
+	dt {
+		display: flex;
+		gap: 0.25rem;
+	}
+
+	.panes > .side {
 		background: var(--paper);
 	}
 
@@ -220,12 +227,12 @@
 			height: 100dvh;
 		}
 
-		.side,
+		.panes > .side,
 		main {
 			overflow-y: auto;
 		}
 
-		.side {
+		.panes > .side {
 			background: var(--desk);
 		}
 	}

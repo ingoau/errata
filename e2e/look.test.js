@@ -147,9 +147,103 @@ test('getting around with the keyboard', async () => {
 
 	await press('n');
 	await owner.getByRole('dialog', { name: 'New note' }).waitFor();
+	await owner.keyboard.type('Louder on tablets');
+	assert.equal(await owner.getByLabel('Note', { exact: true }).inputValue(), 'Louder on tablets');
+	await screenshot(owner, 'look-new-note');
 	await press('Escape');
 	await owner.getByRole('dialog').waitFor({ state: 'detached' });
 	await press('?');
 	await owner.getByRole('dialog', { name: 'Keyboard shortcuts' }).waitFor();
 	await screenshot(owner, 'look-shortcuts');
+});
+
+test('menus and dialogs grow into place and shrink away', async () => {
+	/** Which animations have run since the last time this was asked, by the role of what moved. */
+	const animated = () => owner.evaluate(() => window.animated.splice(0));
+	const watch = () =>
+		owner.evaluate(() => {
+			window.animated = [];
+			document.addEventListener('animationstart', ({ target, animationName }) => {
+				const role = target.getAttribute('role');
+				if (role) window.animated.push(`${role} ${animationName}`);
+			});
+		});
+	const gone = (role) => owner.getByRole(role).waitFor({ state: 'detached' });
+
+	await owner.goto(`${errata.url}/notes/5`);
+	await owner.waitForLoadState('networkidle');
+	await watch();
+	await owner.getByLabel(/^Kind: /).click();
+	await owner.getByRole('option', { name: 'All kinds' }).click();
+	await gone('listbox');
+	assert.deepEqual(await animated(), ['listbox grow', 'listbox shrink']);
+
+	await owner.getByRole('button', { name: 'More actions' }).click();
+	await screenshot(owner, 'look-menu');
+	await owner.getByRole('menuitem', { name: 'Delete note' }).click();
+	await gone('menu');
+	const confirm = owner.getByRole('alertdialog', { name: 'Delete note #5?' });
+	// The menu is gone later than the dialog opens, and must not take the focus back with it.
+	assert.ok(await confirm.evaluate((dialog) => dialog.contains(document.activeElement)));
+	await screenshot(owner, 'look-confirm');
+	await owner.keyboard.press('Escape');
+	await gone('alertdialog');
+	assert.deepEqual((await animated()).sort(), [
+		'alertdialog grow',
+		'alertdialog shrink',
+		'menu grow',
+		'menu shrink'
+	]);
+
+	await owner.getByRole('button', { name: 'View s.png' }).click();
+	await screenshot(owner, 'look-lightbox');
+	await owner.keyboard.press('Escape');
+	await gone('dialog');
+
+	await owner.goto(`${errata.url}/settings`);
+	await owner.waitForLoadState('networkidle');
+	await owner.getByRole('button', { name: 'Delete Release script' }).click();
+	await owner.getByRole('alertdialog', { name: 'Delete Release script?' }).evaluate((dialog) => {
+		window.texts = [];
+		new MutationObserver(() => window.texts.push(dialog.innerText)).observe(dialog, {
+			characterData: true,
+			childList: true,
+			subtree: true
+		});
+	});
+	await owner.getByRole('button', { name: 'Cancel' }).click();
+	await gone('alertdialog');
+	assert.deepEqual(await owner.evaluate(() => window.texts), [], 'the question stays as it was');
+
+	await owner.emulateMedia({ reducedMotion: 'reduce' });
+	await watch();
+	await owner.getByRole('button', { name: 'New token' }).click();
+	await owner.getByRole('dialog', { name: 'New API token' }).waitFor();
+	await owner.keyboard.type('Nightly');
+	assert.equal(await owner.getByLabel('Name').inputValue(), 'Nightly');
+	await owner.keyboard.press('Escape');
+	await gone('dialog');
+	assert.deepEqual(await animated(), [], 'nothing moves for people who asked for that');
+	await owner.emulateMedia({ reducedMotion: null });
+});
+
+test('codes to copy fit their dialog', async () => {
+	const dialog = owner.getByRole('dialog');
+	const create = async (path, open, field, submit) => {
+		await owner.goto(errata.url + path);
+		await owner.waitForLoadState('networkidle');
+		await owner.getByRole('button', { name: open }).click();
+		await dialog.getByLabel(field).fill('Tablet');
+		await dialog.getByRole('button', { name: submit }).click();
+		await dialog.getByRole('button', { name: 'Done' }).waitFor();
+	};
+	for (const [size, width, height] of [['wide', 1280, 800], ['phone', 390, 844]]) {
+		await owner.setViewportSize({ width, height });
+		await create(`/projects/${project}`, 'Add device', 'Device name', 'Add device');
+		await screenshot(owner, `look-device-${size}`);
+		assert.equal(await dialog.evaluate((box) => box.scrollWidth - box.clientWidth), 0);
+		await create('/settings', 'New token', 'Name', 'Create token');
+		await screenshot(owner, `look-token-${size}`);
+		assert.equal(await dialog.evaluate((box) => box.scrollWidth - box.clientWidth), 0);
+	}
 });

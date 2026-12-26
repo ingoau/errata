@@ -18,6 +18,11 @@
 		onconfirm
 	}: Props = $props();
 
+	// Often the thing asked about is forgotten in order to close this, so it keeps showing what it
+	// last asked while it shrinks away.
+	let asked = { title: '', description: '', action: '' };
+	const shown = $derived(open ? (asked = { title, description, action }) : asked);
+
 	let busy = $state(false);
 	let problem = $state('');
 
@@ -39,16 +44,16 @@
 <AlertDialog.Root bind:open onOpenChange={() => (problem = '')}>
 	<AlertDialog.Portal>
 		<AlertDialog.Overlay class="modal-overlay fade" />
-		<AlertDialog.Content class="modal fade">
-			<header><AlertDialog.Title level={2}>{title}</AlertDialog.Title></header>
+		<AlertDialog.Content class="modal grow">
+			<header><AlertDialog.Title level={2}>{shown.title}</AlertDialog.Title></header>
 			<AlertDialog.Description class="modal-description muted">
-				{description}
+				{shown.description}
 			</AlertDialog.Description>
 			{#if problem}<p class="error" role="alert">{problem}</p>{/if}
 			<div class="actions">
 				<AlertDialog.Cancel class="button">Cancel</AlertDialog.Cancel>
 				<AlertDialog.Action class="button primary" disabled={busy} onclick={confirm}>
-					{action}
+					{shown.action}
 				</AlertDialog.Action>
 			</div>
 		</AlertDialog.Content>

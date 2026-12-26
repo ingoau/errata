@@ -1,7 +1,8 @@
 <script lang="ts">
 	import type { Status } from '#lib/objects.ts';
 
-	let { status }: { status: Status } = $props();
+	/** `written` draws the tick stroke by stroke. */
+	let { status, written = false }: { status: Status; written?: boolean } = $props();
 </script>
 
 <svg class={status} width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
@@ -10,7 +11,14 @@
 		<path d="M8 4.500a3.500 3.500 0 0 1 0 7z" fill="currentColor" />
 	{:else if status === 'done'}
 		<circle cx="8" cy="8" r="7" fill="currentColor" />
-		<path d="m4.900 8.300 2.200 2.200 4-4.600" fill="none" stroke="var(--paper)" stroke-width="1.800" />
+		<path
+			class={{ tick: written }}
+			d="m4.900 8.300 2.200 2.200 4-4.600"
+			pathLength="1"
+			fill="none"
+			stroke="var(--paper)"
+			stroke-width="1.800"
+		/>
 	{/if}
 </svg>
 

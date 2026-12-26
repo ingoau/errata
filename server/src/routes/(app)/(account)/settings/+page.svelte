@@ -189,7 +189,15 @@
 		<form class="stack" onsubmit={createToken}>
 			<label class="field wide">
 				<span>Name</span>
-				<input required maxlength="100" autocomplete="off" placeholder="Release script" bind:value={name} />
+				<!-- svelte-ignore a11y_autofocus (this opens in response to a click) -->
+				<input
+					required
+					maxlength="100"
+					autocomplete="off"
+					autofocus
+					placeholder="Release script"
+					bind:value={name}
+				/>
 			</label>
 			<fieldset>
 				<legend>Access</legend>

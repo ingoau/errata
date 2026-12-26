@@ -304,6 +304,37 @@ test('a draft survives closing the form', async () => {
 	await context.close();
 });
 
+test('the form shrinks away, and only when it is meant to', async () => {
+	const { page, context, dialog } = await visitor();
+	const note = dialog.getByRole('textbox', { name: 'Note' });
+	await page.keyboard.press('Alt+Shift+KeyF');
+	await note.waitFor();
+	await dialog.evaluate(({ shadowRoot }) => {
+		window.animated = [];
+		shadowRoot.addEventListener('animationstart', ({ target, animationName }) => {
+			if (target.matches('dialog')) window.animated.push(animationName.replace(/^svelte-\w+-/, ''));
+		});
+	});
+	// Browsers send this when the file picker is closed without choosing anything.
+	await dialog.locator('input[type=file]').dispatchEvent('cancel', { bubbles: true });
+	await note.fill('Still here');
+	assert.deepEqual(await page.evaluate(() => window.animated), []);
+	await page.keyboard.press('Escape');
+	await dialog.waitFor({ state: 'detached' });
+	assert.ok((await page.evaluate(() => window.animated)).includes('shrink'));
+
+	await page.emulateMedia({ reducedMotion: 'reduce' });
+	await page.keyboard.press('Alt+Shift+KeyF');
+	await note.waitFor();
+	const running = await dialog.evaluate(
+		({ shadowRoot }) => shadowRoot.querySelector('dialog').getAnimations().length
+	);
+	assert.equal(running, 0, 'nothing moves for people who asked for that');
+	await page.keyboard.press('Escape');
+	await dialog.waitFor({ state: 'detached' });
+	await context.close();
+});
+
 test('switching off puts the console back', async () => {
 	const { page, context } = await visitor({}, otherCode);
 	const wrapped = () => page.evaluate(() => !/native code/.test(console.log.toString()));
@@ -386,7 +417,8 @@ test('the form fits a phone', async () => {
 		const box = element.shadowRoot.querySelector('dialog');
 		return {
 			width: box.scrollWidth - box.clientWidth,
-			send: element.shadowRoot.querySelector('footer .primary').getBoundingClientRect().height
+			// Unlike its bounding box, this is right even while the form is still growing.
+			send: element.shadowRoot.querySelector('footer .primary').offsetHeight
 		};
 	});
 	assert.equal(width, 0, 'nothing sticks out sideways');

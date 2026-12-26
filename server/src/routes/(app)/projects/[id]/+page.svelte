@@ -89,7 +89,7 @@
 	onclose={() => (added = null)}
 >
 	{#if added}
-		<div class="connect">
+		<div class="stack">
 			<p>On a phone, scan this QR code from Errata inside the app.</p>
 			<!-- eslint-disable-next-line svelte/no-at-html-tags (an SVG our own server drew) -->
 			<div class="qr" role="img" aria-label="Connection QR code">{@html added.qr}</div>
@@ -145,12 +145,6 @@
 
 	h1 {
 		overflow-wrap: anywhere;
-	}
-
-	.connect {
-		display: grid;
-		grid-template-columns: minmax(0, 1fr);
-		gap: 0.9rem;
 	}
 
 	.qr {
