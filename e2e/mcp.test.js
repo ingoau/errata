@@ -143,7 +143,8 @@ test('reading notes', async () => {
 	assert.match(textOf(file), /hello/);
 	const link = textOf(file).match(/Download: (\S+)/)[1];
 	assert.equal(await (await fetch(link)).text(), 'hello', 'the link works without signing in');
-	assert.equal((await fetch(link.replace(/signature=./, 'signature=_'))).status, 401);
+	const tampered = link.replace(/(?<=signature=)./, (first) => (first === '_' ? '-' : '_'));
+	assert.equal((await fetch(tampered)).status, 401);
 
 	const missing = await client.callTool({ name: 'get_note', arguments: { note_id: 999 } });
 	assert.ok(missing.isError);
