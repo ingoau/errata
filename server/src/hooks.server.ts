@@ -31,8 +31,8 @@ const cors = {
 	'access-control-allow-origin': '*',
 	'access-control-allow-methods': 'GET, POST, PUT, PATCH, DELETE',
 	'access-control-allow-headers':
-		'Authorization, Content-Type, Mcp-Protocol-Version, Mcp-Method, Mcp-Name, Mcp-Session-Id, Last-Event-Id',
-	'access-control-expose-headers': 'WWW-Authenticate',
+		'Authorization, Content-Type, If-Match, Mcp-Protocol-Version, Mcp-Method, Mcp-Name, Mcp-Session-Id, Last-Event-Id',
+	'access-control-expose-headers': 'WWW-Authenticate, ETag',
 	'access-control-max-age': '86400'
 };
 const crossOrigin = /^\/(api\/v1\/|mcp$|\.well-known\/|api\/auth\/oauth2\/(token|register|revoke)$|api\/auth\/jwks$)/;

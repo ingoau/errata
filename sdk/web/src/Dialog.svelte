@@ -178,7 +178,12 @@
 			// Saved first and sent second, so that nothing is lost if sending goes wrong.
 			await store.putNote({
 				id,
-				target: { server: target.server, projectId: target.projectId, userId: target.userId },
+				target: {
+					server: target.server,
+					projectId: target.projectId,
+					project: target.project,
+					userId: target.userId
+				},
 				files: $state.snapshot(files),
 				note: {
 					kind,
@@ -361,7 +366,7 @@
 				{pending.length ? savedHere(pending.length) : 'No pending notes.'}
 			</p>
 			<ul class="pending">
-				{#each pending as { id, note, files } (id)}
+				{#each pending as { id, note, files, target: destination } (id)}
 					<li>
 						<div>
 							<span>{note.body.trim().split('\n')[0]}</span>
@@ -369,6 +374,7 @@
 								{new Date(note.createdAt).toLocaleString([], when)}{#if files.length},
 									{files.length} {files.length === 1 ? 'attachment' : 'attachments'}{/if}
 							</span>
+							<span class="quiet">{destination.project} · {destination.server}</span>
 						</div>
 						<button
 							type="button"
@@ -384,7 +390,7 @@
 			{#if problem}<p class="problem" role="alert">{problem}</p>{/if}
 			<footer>
 				<button type="button" onclick={() => show('write')}>Back</button>
-				{#if pending.length && disconnected}
+				{#if pending.length && (disconnected || !pending.some((item) => target && sameDestination(item.target, target)))}
 					<button type="button" class="primary" onclick={() => show('connect')}>Connect again</button>
 				{:else if pending.length}
 					<button type="button" class="primary" disabled={busy} onclick={sendPending}>

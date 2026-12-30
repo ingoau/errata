@@ -118,10 +118,15 @@ interface SummaryRow {
 	attachments: number;
 }
 
+// Hide a file-only comment entirely from viewers who cannot see any of its files.
+const visibleComment = `(c.body != '' or exists (
+	select 1 from attachment f where f.comment_id = c.id and (f.shared or f.created_by = ?)
+))`;
+
 const summaryColumns = `
 	n.id, n.project_id projectId, p.name projectName, n.kind, n.status, n.body, d.name device,
 	u.name author, n.via, n.created_at createdAt,
-	(select count(*) from comment c where c.note_id = n.id) comments,
+	(select count(*) from comment c where c.note_id = n.id and ${visibleComment}) comments,
 	(select count(*) from attachment a where a.note_id = n.id and (a.shared or a.created_by = ?)) attachments`;
 
 const noteTables = `
@@ -171,6 +176,7 @@ export function listNotes(actor: Actor, filter: z.output<typeof noteFilter>): No
 		`select ${summaryColumns} ${noteTables} where ${where.join(' and ')}
 		 order by n.id desc limit ?`,
 		actor.user.id,
+		actor.user.id,
 		...params,
 		filter.limit
 	).map(toSummary);
@@ -210,6 +216,7 @@ export function getNote(actor: Actor, id: number): Note {
 		`select ${summaryColumns}, n.created_by creatorId, n.received_at receivedAt, n.context
 		 ${noteTables} where n.id = ?`,
 		actor.user.id,
+		actor.user.id,
 		id
 	)!;
 	const attachments = listAttachments(actor, id);
@@ -222,8 +229,9 @@ export function getNote(actor: Actor, id: number): Note {
 		createdAt: number;
 	}>(
 		`select c.id, c.body, u.name author, c.created_by creatorId, c.via, c.created_at createdAt
-		 from comment c join user u on u.id = c.created_by where c.note_id = ? order by c.created_at`,
-		id
+		 from comment c join user u on u.id = c.created_by where c.note_id = ? and ${visibleComment} order by c.created_at`,
+		id,
+		actor.user.id
 	).map(
 		({ creatorId, via, ...comment }): Comment => ({
 			...comment,

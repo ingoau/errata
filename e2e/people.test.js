@@ -170,12 +170,17 @@ test('private files stay hidden from other people, including the owner', async (
 	}, [id, method, body]);
 	assert.equal((await raw(mate, file.id, 'PUT', bytes))[0], 204);
 	assert.equal((await raw(mate, binary.id, 'PUT', 'a\0b'))[0], 204);
+	const fileOnly = { ...file, id: randomUUID(), name: 'hidden.bin' };
+	await api(mate, 'POST', `notes/${id}/comments`, { id: randomUUID(), attachments: [fileOnly] });
 	const read = async (who) => (await api(who, 'GET', `notes/${id}`)).body.note;
 	const summary = async () => (await api(owner, 'GET', 'notes?search=File%20permissions')).body.notes[0];
 	const visible = await read(owner);
 	assert.deepEqual(visible.attachments.map((file) => file.id), [binary.id]);
 	assert.equal(visible.attachments[0].isText, false);
 	assert.deepEqual(visible.comments[0].attachments, []);
+	assert.equal(visible.comments.length, 1);
+	assert.equal((await summary()).comments, 1);
+	assert.equal((await read(mate)).comments.length, 2);
 	assert.equal((await summary()).attachments, 1);
 	assert.equal((await read(mate)).attachments[0].isText, true);
 	assert.equal((await raw(owner, file.id, 'GET'))[0], 404);
@@ -193,7 +198,16 @@ test('private files stay hidden from other people, including the owner', async (
 	assert.equal(await owner.getByText('Edit text').count(), 0);
 	assert.equal((await api(mate, 'PATCH', path, { shared: false })).status, 204);
 	assert.equal((await raw(owner, file.id, 'GET'))[0], 404);
+	const version = (await read(mate)).attachments[0].version;
 	assert.equal((await raw(mate, file.id, 'PATCH', 'updated ✓'))[0], 204);
+	const stale = await mate.evaluate(async ([path, version]) => {
+		const response = await fetch(`/api/v1/${path}`, {
+			method: 'PATCH', headers: { 'if-match': `"${version}"`, 'content-type': 'application/octet-stream' },
+			body: 'stale'
+		});
+		return response.status;
+	}, [path, version]);
+	assert.equal(stale, 412);
 	assert.equal((await raw(mate, file.id, 'PATCH', 'bad\0bytes'))[0], 400);
 	await raw(mate, file.id, 'PUT', bytes); // A delayed retry must not restore the original.
 	assert.deepEqual(await raw(mate, file.id, 'GET'), [200, 'updated ✓']);
@@ -201,6 +215,44 @@ test('private files stay hidden from other people, including the owner', async (
 	await owner.reload();
 	await owner.getByText('binary.txt', { exact: true }).first().waitFor();
 	assert.equal(await owner.getByText('private.bin').count(), 0);
+});
+
+test('dashboard note and comment forms share only the selected files', async () => {
+	await mate.goto(`${errata.url}/notes`);
+	await mate.getByRole('searchbox').waitFor();
+	await mate.keyboard.press('n');
+	const form = mate.getByRole('dialog', { name: 'New note' });
+	await form.getByLabel('Note', { exact: true }).fill('Files from the dashboard');
+	const attach = async (form, prefix) => {
+		await form.locator('input[type=file]').setInputFiles(['private', 'shared'].map((visibility) => ({
+			name: `${prefix}-${visibility}.txt`,
+			mimeType: 'text/plain',
+			buffer: Buffer.from('\uFEFFfirst\r\nsecond\r\n')
+		})));
+		assert.equal(await form.getByLabel(`Share ${prefix}-private.txt with project`).isChecked(), false);
+		await form.getByLabel(`Share ${prefix}-shared.txt with project`).check();
+	};
+	await attach(form, 'note');
+	await form.getByRole('button', { name: 'Create note' }).click();
+	await mate.getByRole('heading', { name: 'Files from the dashboard' }).waitFor();
+	await attach(mate.locator('article form'), 'comment');
+	await mate.getByRole('button', { name: 'Comment', exact: true }).click();
+	await mate.getByRole('link', { name: 'comment-private.txt', exact: true }).waitFor();
+	const path = new URL(mate.url()).pathname.slice(1);
+	const visible = (await api(owner, 'GET', path)).body.note;
+	assert.deepEqual(visible.attachments.map((file) => file.name), ['note-shared.txt']);
+	assert.deepEqual(visible.comments[0].attachments.map((file) => file.name), ['comment-shared.txt']);
+
+	const row = mate.locator('li').filter({ has: mate.getByRole('link', { name: 'note-shared.txt' }) }).last();
+	await row.getByText('Edit text').click();
+	await mate.keyboard.press('ControlOrMeta+Home');
+	await mate.keyboard.insertText('changed ');
+	await row.getByText('Save changes').click();
+	await row.getByText('Edit text').waitFor();
+	const bytes = await mate.evaluate(async (url) => Array.from(new Uint8Array(
+		await (await fetch(url)).arrayBuffer()
+	)), visible.attachments[0].url);
+	assert.deepEqual(Buffer.from(bytes), Buffer.from('\uFEFFchanged first\r\nsecond\r\n'));
 });
 
 test('other sites cannot act with the session cookie', async () => {

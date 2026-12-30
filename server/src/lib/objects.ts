@@ -36,6 +36,7 @@ export interface Attachment {
 	commentId: string | null;
 	shared: boolean;
 	isText: boolean;
+	version: string;
 	name: string;
 	type: string;
 	size: number;

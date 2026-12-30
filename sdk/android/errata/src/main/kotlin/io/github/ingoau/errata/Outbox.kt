@@ -24,7 +24,10 @@ internal class SendException(message: String, val status: Int) : Exception(messa
 }
 
 /** What the list of pending notes shows of a note. */
-internal class PendingNote(val id: String, val title: String, val createdAt: Long, val files: Int)
+internal class PendingNote(
+    val id: String, val title: String, val createdAt: Long, val files: Int,
+    val destination: Destination, val project: String,
+)
 
 /** Notes waiting on this device until the server has all of them, each in a folder of its own. */
 internal object Outbox {
@@ -53,16 +56,22 @@ internal object Outbox {
             val item = JSONObject(File(dir, NOTE).readText())
             val note = item.getJSONObject("note")
             val title = note.getString("body").trim().lineSequence().first()
-            PendingNote(dir.name, title, note.getLong("createdAt"), item.getJSONArray("files").length())
+            val target = item.getJSONObject("target")
+            PendingNote(
+                dir.name, title, note.getLong("createdAt"), item.getJSONArray("files").length(),
+                Destination.read(target), target.getString("project"),
+            )
         }.getOrNull() // It was sent just now.
     }.sortedBy { it.createdAt }
 
     fun delete(context: Context, id: String) = File(dir(context), id).deleteRecursively()
 
     /** Turns a folder with a note's files into a waiting note. */
-    fun add(context: Context, from: File, note: JSONObject, files: List<JSONObject>, target: Destination): String {
+    fun add(context: Context, from: File, note: JSONObject, files: List<JSONObject>, target: Target): String {
         val id = UUID.randomUUID().toString()
-        val item = JSONObject().put("target", target.json()).put("note", note).put("files", JSONArray(files))
+        val item = JSONObject()
+            .put("target", target.destination.json().put("project", target.project))
+            .put("note", note).put("files", JSONArray(files))
         File(from, NOTE).writeSafely(item.toString())
         dir(context).mkdirs()
         check(from.renameTo(File(dir(context), id))) { "Could not save the note" }

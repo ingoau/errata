@@ -73,6 +73,7 @@ const migrations = [
 		created_at integer not null,
 		uploaded_at integer
 	);
+	create index attachment_comment on attachment (comment_id);
 	create index attachment_note on attachment (note_id);
 	create table user_token (
 		id text primary key,

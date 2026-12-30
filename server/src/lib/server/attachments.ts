@@ -1,5 +1,5 @@
-import { createReadStream, createWriteStream, renameSync } from 'node:fs';
-import { open, rm } from 'node:fs/promises';
+import { createReadStream, createWriteStream, openSync } from 'node:fs';
+import { rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { Readable, Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
@@ -84,6 +84,7 @@ const toAttachment = (row: AttachmentRow, actor: Actor): Attachment => ({
 	commentId: row.commentId,
 	shared: Boolean(row.shared),
 	isText: Boolean(row.isText),
+	version: row.storageKey,
 	name: row.name,
 	type: row.type,
 	size: row.size,
@@ -136,13 +137,24 @@ class TextDetector {
 	}
 }
 
-export async function upload(actor: Actor, id: string, body: ReadableStream | null, edit = false) {
+export async function upload(
+	actor: Actor,
+	id: string,
+	body: ReadableStream | null,
+	edit = false,
+	expected?: string | null
+) {
 	const row = owned(actor, id);
+	if (expected != null && expected !== `"${row.storageKey}"`) {
+		error(412, 'This file has changed. Copy your edits and reload the latest text.');
+	}
 	if (edit && !row.isText) error(400, 'Only uploaded text files can be edited');
 	if (!edit && row.uploadedAt) return; // A retry after the response was lost.
 
 	const detector = new TextDetector();
-	const temporary = `${filePath(row.storageKey)}.${newId()}.part`;
+	// Only the current key is reachable. Publish the bytes and their metadata together.
+	const key = newId();
+	let published = false;
 	const limit = maxSize();
 	let size = 0;
 	const meter = new Transform({
@@ -156,30 +168,29 @@ export async function upload(actor: Actor, id: string, body: ReadableStream | nu
 		await pipeline(
 			body ? Readable.fromWeb(body as never) : Readable.from([]),
 			meter,
-			createWriteStream(temporary)
+			createWriteStream(filePath(key), { flags: 'wx' })
 		);
 		if (!edit && size !== row.size) error(400, `Expected ${row.size} bytes but received ${size}`);
 		detector.check();
 		if (edit && !detector.isText) error(400, 'Expected UTF-8 text');
 		// Recheck after streaming. A delete, retry or new declaration can race the upload.
 		const current = owned(actor, id);
-		if (current.storageKey !== row.storageKey) error(409, 'Attachment changed');
 		if (!edit && current.uploadedAt) return;
-		renameSync(temporary, filePath(row.storageKey));
-		run(
-			'update attachment set uploaded_at = ?, size = ?, is_text = ? where id = ?',
-			Date.now(),
-			size,
-			Number(detector.isText),
-			id
-		);
+		if (current.storageKey !== row.storageKey) error(409, 'Attachment changed while uploading');
+		published = run(
+			`update attachment set storage_key = ?, uploaded_at = ?, size = ?, is_text = ?
+			 where id = ? and storage_key = ?`,
+			key, Date.now(), size, Number(detector.isText), id, row.storageKey
+		) === 1;
+		if (!published) error(409, 'Attachment changed while uploading');
 	} catch (cause) {
 		if (size > limit) {
 			error(413, `Attachments can be at most ${getConfig().max_attachment_mb} MB`);
 		}
 		throw cause;
 	} finally {
-		await rm(temporary, { force: true });
+		if (!published) await rm(filePath(key), { force: true });
+		else if (edit) await rm(filePath(row.storageKey), { force: true });
 	}
 }
 
@@ -194,15 +205,19 @@ export async function deleteAttachment(actor: Actor, id: string) {
 	await deleteFiles([row.storageKey]);
 }
 
-export async function readAttachment(row: AttachmentRow, offset = 0, length = row.size) {
-	const file = await open(filePath(row.storageKey), 'r');
-	try {
-		const buffer = Buffer.alloc(Math.min(length, Math.max(0, row.size - offset)));
-		const { bytesRead } = await file.read(buffer, 0, buffer.length, offset);
-		return buffer.subarray(0, bytesRead);
-	} finally {
-		await file.close();
-	}
+// Pin the file before yielding. A concurrent replacement can then unlink the old path
+// without changing the bytes or length of a response already in progress.
+function streamBytes(row: AttachmentRow, start: number, end: number) {
+	const path = filePath(row.storageKey);
+	return createReadStream(path, { fd: openSync(path, 'r'), start, end });
+}
+
+export async function readAttachment(row: AttachmentRow, offset: number, length: number) {
+	if (offset >= row.size) return Buffer.alloc(0);
+	const stream = streamBytes(row, offset, Math.min(row.size, offset + length) - 1);
+	const parts: Buffer[] = [];
+	for await (const part of stream) parts.push(part);
+	return Buffer.concat(parts);
 }
 
 /** Types that are safe to show in the browser. Anything else (HTML, SVG, ...) is downloaded. */
@@ -218,6 +233,7 @@ export function serve(row: AttachmentRow, request: Request): Response {
 		'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'; sandbox",
 		'x-content-type-options': 'nosniff',
 		'cache-control': 'private, no-store',
+		etag: `"${row.storageKey}"`,
 		'accept-ranges': 'bytes'
 	});
 
@@ -241,6 +257,6 @@ export function serve(row: AttachmentRow, request: Request): Response {
 	}
 	headers.set('content-length', String(Math.max(0, end - start + 1)));
 	if (request.method === 'HEAD' || row.size === 0) return new Response(null, { status, headers });
-	const stream = Readable.toWeb(createReadStream(filePath(row.storageKey), { start, end }));
+	const stream = Readable.toWeb(streamBytes(row, start, end));
 	return new Response(stream as ReadableStream, { status, headers });
 }

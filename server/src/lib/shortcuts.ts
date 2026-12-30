@@ -6,7 +6,7 @@ export function shortcuts(actions: Record<string, () => void>) {
 	return (event: KeyboardEvent) => {
 		if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return;
 		const target = event.target as HTMLElement;
-		if (target.closest?.('[role=dialog], [role=alertdialog], [role=menu], [role=listbox], .cm-editor')) return;
+		if (target.closest?.('[role=dialog], [role=alertdialog], [role=menu], [role=listbox], .viewer')) return;
 		if (target.matches?.('input:not([type=checkbox], [type=radio]), textarea, select')) {
 			if (event.key === 'Escape') {
 				event.preventDefault();

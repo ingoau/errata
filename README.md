@@ -33,7 +33,7 @@ Or follow [docs/web.md](docs/web.md) or [docs/android.md](docs/android.md) yours
 
 Pick files in the form or offer them from app code. Each file starts private to the person who submits it. **Share with project** lets everyone who can read the note see that file. You can change sharing later. MCP agents have the same access as the person who authorised them.
 
-Open a text attachment in the dashboard to search it, wrap lines or choose syntax highlighting. The uploader can edit it in place. Saving replaces the contents permanently.
+Open a text attachment in the dashboard to search it, wrap lines or choose syntax highlighting. Files above 8 MiB start with a 256 KiB preview. Choose **Load full text** to search the whole file or edit it as the uploader. Saving replaces the contents permanently.
 
 ## Connect an agent
 

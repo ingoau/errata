@@ -127,6 +127,7 @@ internal class NoteActivity : Activity() {
         saved = null
         problem = ""
         if (intent.action != Intent.ACTION_SEND && intent.action != Intent.ACTION_SEND_MULTIPLE) {
+            problem = intent.getStringExtra("skipped").orEmpty()
             return load()
         }
         val now = System.currentTimeMillis()
@@ -185,7 +186,7 @@ internal class NoteActivity : Activity() {
         val connection = settings.connection ?: return
         Outbox.network.execute {
             try {
-                Outbox.lookUp(connection)
+                settings.refresh(connection, Outbox.lookUp(connection))
             } catch (error: SendException) {
                 if (error.disconnected) runOnUiThread {
                     if (page != Page.WRITE) return@runOnUiThread
@@ -360,7 +361,7 @@ internal class NoteActivity : Activity() {
                         draft.share(file.id, shared)
                         showFiles()
                     }
-                }, wide = false).outdent(start = 7)
+                }.apply { contentDescription = "Share ${file.name} with project" }, wide = false).outdent(start = 7)
             }
             if (copying > 0) {
                 attached.add(quiet("Copying ${if (copying == 1) "1 file" else "$copying files"}…"))
@@ -430,9 +431,12 @@ internal class NoteActivity : Activity() {
         val intro = text("")
         val message = problem("")
         val list = column(8) {}
+        fun needsConnection() = disconnected || pending.none {
+            it.destination == settings.target?.destination
+        }
         val send = button("Send now", primary = true) {
             problem = ""
-            if (disconnected) return@button show(Page.CONNECT)
+            if (needsConnection()) return@button show(Page.CONNECT)
             sendingPending = true
             update()
             changePending { Outbox.flush(applicationContext) }
@@ -446,7 +450,7 @@ internal class NoteActivity : Activity() {
             send.isEnabled = !sendingPending
             send.text = when {
                 sendingPending -> "Sending…"
-                disconnected -> "Connect again"
+                needsConnection() -> "Connect again"
                 else -> "Send now"
             }
         }
@@ -479,6 +483,7 @@ internal class NoteActivity : Activity() {
                 else -> ", ${note.files} attachments"
             }
             add(quiet(time + files))
+            add(quiet("${note.project} · ${note.destination.server}"))
         }, weight = 1f)
         val sure = deleting == note.id
         add(link(

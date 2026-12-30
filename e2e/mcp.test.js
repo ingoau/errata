@@ -145,9 +145,23 @@ test('reading notes', async () => {
 	assert.match(textOf(file), /hello/);
 	assert.doesNotMatch(textOf(file), /signature=|Download:/);
 	assert.equal((await fetch(`${errata.url}/api/v1/attachments/${id}`)).status, 401);
-	await client.callTool({
-		name: 'replace_attachment_text', arguments: { attachment_id: id, contents: 'updated' }
+	await page.goto(`${errata.url}/notes/${note}`);
+	await page.getByText('Edit text').click();
+	const editor = page.locator('.cm-content');
+	await page.keyboard.press('ControlOrMeta+a');
+	await page.keyboard.insertText('local draft');
+	const version = textOf(file).match(/version: (\S+)/)[1];
+	const replace = (contents) => client.callTool({
+		name: 'replace_attachment_text', arguments: { attachment_id: id, contents, version }
 	});
+	assert.ok(!(await replace('updated')).isError);
+	assert.ok((await replace('stale')).isError);
+	await page.getByText('Save changes').click();
+	await page.getByText('This file has changed', { exact: false }).waitFor();
+	assert.match(await editor.innerText(), /local draft/);
+	await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+	await page.reload();
+	await editor.getByText('updated').waitFor();
 	const edited = await client.callTool({ name: 'get_attachment', arguments: { attachment_id: id } });
 	assert.match(textOf(edited), /updated/);
 

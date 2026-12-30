@@ -38,7 +38,7 @@ export interface QueuedNote {
 	id: string;
 	note: Omit<NotePayload, 'id' | 'attachments'>;
 	files: QueuedFile[];
-	target: Destination;
+	target: Destination & { project: string };
 	progress?: { noteId: string; created: boolean };
 }
 

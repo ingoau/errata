@@ -3,6 +3,7 @@ import { after, before, test } from 'node:test';
 import {
 	api,
 	claim,
+	joinWith,
 	launch,
 	newPerson,
 	pasteImage,
@@ -262,6 +263,37 @@ test('a new project cannot receive pending files, but a replacement code can res
 	await context.close();
 });
 
+test('a different uploader on the same project cannot receive a pending note', async () => {
+	const { url } = (await api(owner, 'POST', 'invites')).body;
+	const other = await newPerson(browser);
+	await joinWith(other, url, 'Sam');
+	const projectId = JSON.parse(connections.get(otherCode)).target.projectId;
+	const device = await api(other.page, 'POST', `projects/${projectId}/devices`, { name: 'Laptop' });
+	const person = await visitor({}, otherCode);
+	const { page, context, dialog } = person;
+	await context.route(`${errata.url}/**`, (route) => route.abort());
+	await write(person, 'Bound to the uploader', 'private');
+	await dialog.getByText('Saved in this browser.').waitFor();
+	await context.unroute(`${errata.url}/**`);
+	const reconnect = async (code) => {
+		await dialog.getByRole('button', { name: 'Connect again' }).click();
+		await dialog.getByLabel('Connection code').fill(code);
+		await dialog.getByRole('button', { name: 'Connect', exact: true }).click();
+	};
+	await reconnect(device.body.code);
+	await dialog.getByText('Connect to the original server').waitFor();
+	assert.equal(await queued(page), 1);
+	const notes = (await api(owner, 'GET', 'notes?search=Bound%20to%20the%20uploader')).body.notes;
+	assert.deepEqual(notes, []);
+	await reconnect(otherCode);
+	await dialog.getByText('Sent').waitFor();
+	const { note } = await arrived('Bound to the uploader');
+	assert.equal(note.author, 'Ingo');
+	assert.ok(note.attachments.every((file) => file.mine && !file.shared));
+	await context.close();
+	await other.context.close();
+});
+
 test('a revoked device is told before anything is written', async () => {
 	const { page, context, dialog } = await visitor();
 	await page.keyboard.press('Alt+Shift+KeyF');
@@ -295,8 +327,9 @@ test('pending notes offer to connect again once the device is revoked', async ()
 	await dialog.getByRole('button', { name: 'Connect', exact: true }).click();
 	await dialog.getByText('Goes to Coffee timer').waitFor();
 	await dialog.getByRole('button', { name: '2 pending notes' }).click();
-	await dialog.getByRole('button', { name: 'Send now' }).click();
-	await dialog.getByRole('button', { name: 'Send now' }).waitFor();
+	await dialog.getByRole('button', { name: 'Connect again' }).waitFor();
+	await dialog.getByText(`Egg timer · ${errata.url}`).first().waitFor();
+	assert.equal(await dialog.getByRole('button', { name: 'Send now' }).count(), 0);
 	assert.equal(await queued(page), 2);
 	const { notes } = (await api(owner, 'GET', 'notes')).body;
 	assert.ok(!notes.some((note) => note.title.startsWith('Kept')));

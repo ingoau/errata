@@ -23,10 +23,7 @@ internal class Draft(private val context: Context) {
 
     fun begin(capture: JSONObject) {
         dir.mkdirs()
-        // Reopening refreshes app-provided files while retaining manually attached files.
-        for (entry in text.optJSONArray("files").objects()) {
-            if (entry.optBoolean("offered")) removeFile(entry.getString("id"))
-        }
+        removeOffered()
         captureFile.writeSafely(capture.toString())
     }
 
@@ -69,16 +66,25 @@ internal class Draft(private val context: Context) {
         val copy = File(dir, id)
         try {
             open().use { input ->
-                copy.outputStream().use { input.copyTo(it, 1 shl 16) }
+                copy.outputStream().use { output ->
+                    val buffer = ByteArray(1 shl 16)
+                    var size = 0L
+                    while (true) {
+                        val count = input.read(buffer)
+                        if (count < 0) break
+                        size += count
+                        check(size <= limit) { "$name exceeds the ${limit shr 20} MB limit." }
+                        output.write(buffer, 0, count)
+                    }
+                }
             }
-            check(copy.length() <= limit) { "$name exceeds the ${limit shr 20} MB limit." }
+            val entry = JSONObject().put("id", id).put("name", name).put("type", type)
+                .put("offered", offered)
+            saveFiles(text.optJSONArray("files").objects() + entry)
         } catch (problem: Exception) {
             copy.delete()
             throw problem
         }
-        val entry = JSONObject().put("id", id).put("name", name).put("type", type)
-        entry.put("offered", offered)
-        saveFiles(text.optJSONArray("files").objects() + entry)
     }
 
     fun share(id: String, shared: Boolean) {
@@ -95,8 +101,15 @@ internal class Draft(private val context: Context) {
     private fun saveFiles(files: List<JSONObject>) =
         textFile.writeSafely(text.put("files", JSONArray(files)).toString())
 
+    private fun removeOffered() {
+        for (entry in text.optJSONArray("files").objects()) {
+            if (entry.optBoolean("offered")) removeFile(entry.getString("id"))
+        }
+    }
+
     fun leave() {
         captureFile.delete()
+        removeOffered()
         if (body.isBlank() && files.isEmpty()) dir.deleteRecursively()
     }
 
@@ -108,7 +121,7 @@ internal class Draft(private val context: Context) {
             JSONObject().put("path", it.id).put("name", it.name).put("type", it.type)
                 .put("shared", it.shared)
         }
-        return Outbox.add(context, dir, note, attachments, target.destination)
+        return Outbox.add(context, dir, note, attachments, target)
     }
 }
 

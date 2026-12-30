@@ -79,16 +79,26 @@ object Errata {
         val createdAt = System.currentTimeMillis()
         val offered = attachments.toList()
         disk.execute {
+            val skipped = mutableListOf<String>()
             val problem = runCatching {
                 val draft = Draft(context)
                 draft.begin(capture(context, createdAt, screen))
                 val limit = Settings.of(context).target?.maxAttachmentBytes ?: Long.MAX_VALUE
-                for (file in offered) draft.offer(file, limit)
+                for (file in offered) {
+                    try {
+                        draft.offer(file, limit)
+                    } catch (error: Exception) {
+                        skipped.add(file.name)
+                    }
+                }
             }.exceptionOrNull()
             main.post {
                 opening = false
                 if (problem == null) {
                     val form = Intent(context, NoteActivity::class.java)
+                    if (skipped.isNotEmpty()) {
+                        form.putExtra("skipped", "Could not attach: ${skipped.joinToString()}")
+                    }
                     context.startActivity(form.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                 } else {
                     Log.e("Errata", "Could not open the form", problem)

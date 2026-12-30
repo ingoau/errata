@@ -194,7 +194,7 @@ function createServer(actor: Actor) {
 					/^image\/(png|jpeg|gif|webp)$/.test(file.type);
 				const bytes = await readAttachment(file, offset, image ? MAX_IMAGE : CHUNK_BYTES);
 				const content: CallToolResult['content'] = [
-					text(`${file.name} (${file.type}, ${file.size} bytes)`)
+					text(`${file.name} (${file.type}, ${file.size} bytes) version: ${file.storageKey}`)
 				];
 				let next = offset + bytes.length;
 				if (image) {
@@ -230,10 +230,15 @@ function createServer(actor: Actor) {
 		{
 			title: 'Replace attachment text',
 			description: 'Overwrite your text file. No revision history is kept.',
-			inputSchema: z.object({ attachment_id: z.string(), contents: z.string() })
+			inputSchema: z.object({
+				attachment_id: z.string(),
+				contents: z.string(),
+				version: z.string().optional().describe('Pass the version from get_attachment to prevent overwriting a newer edit')
+			})
 		},
-		({ attachment_id, contents }) => answer(async () => {
-			await upload(actor, attachment_id, new Blob([contents]).stream(), true);
+		({ attachment_id, contents, version }) => answer(async () => {
+			await upload(actor, attachment_id, new Blob([contents]).stream(), true,
+				version == null ? null : `"${version}"`);
 			return { content: [text('Text replaced.')] };
 		})
 	);

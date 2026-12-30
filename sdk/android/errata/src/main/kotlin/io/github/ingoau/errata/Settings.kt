@@ -71,6 +71,13 @@ internal class Settings private constructor(private val file: File) {
     }
 
     @Synchronized
+    fun refresh(checked: Connection, updated: Target) {
+        if (connection == checked && target?.destination == updated.destination) {
+            connect(checked, updated)
+        }
+    }
+
+    @Synchronized
     private fun save(change: JSONObject.() -> Unit) {
         val next = JSONObject(json.toString()).apply(change)
         file.writeSafely(next.toString())

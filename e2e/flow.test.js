@@ -174,3 +174,37 @@ test('status and comments in the dashboard', async () => {
 	await page.getByRole('button', { name: 'View image.png' }).waitFor();
 	await screenshot(page, '10-comment');
 });
+
+test('large files start with an inline range and expand into a virtualised editor', async () => {
+	const { page } = owner;
+	const file = await page.evaluate(async () => {
+		const id = crypto.randomUUID();
+		const body = '0123456789'.repeat(99) + '\n';
+		const contents = body.repeat(9000) + 'end of file';
+		const response = await fetch('/api/v1/notes/1/comments', {
+			method: 'POST',
+			headers: { 'content-type': 'application/json' },
+			body: JSON.stringify({
+				id: crypto.randomUUID(),
+				attachments: [{ id, name: 'large.bin', size: contents.length }]
+			})
+		});
+		if (!response.ok) throw new Error(await response.text());
+		const path = `/api/v1/attachments/${id}`;
+		const upload = await fetch(path, { method: 'PUT', body: contents });
+		if (!upload.ok) throw new Error(await upload.text());
+		return path;
+	});
+	const preview = page.waitForResponse((response) => response.url().endsWith(file));
+	await page.reload();
+	const response = await preview;
+	assert.equal(response.status(), 206);
+	assert.equal(response.headers()['content-length'], '262144');
+	const row = page.locator('li').filter({ has: page.getByRole('link', { name: 'large.bin' }) }).last();
+	await row.getByText('Load full text').click();
+	await row.getByText('Edit text').click();
+	await page.keyboard.press('ControlOrMeta+End');
+	await row.getByText('end of file').waitFor();
+	assert.ok(await row.locator('.cm-line').count() < 500);
+	await row.getByRole('button', { name: 'Cancel', exact: true }).click();
+});

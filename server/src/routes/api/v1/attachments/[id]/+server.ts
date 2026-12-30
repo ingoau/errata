@@ -27,8 +27,9 @@ export const PUT: RequestHandler = async ({ locals, params, request }) => {
 /** PATCH changes visibility with JSON or atomically replaces the UTF-8 text body. */
 export const PATCH: RequestHandler = async ({ locals, params, request }) => {
 	const actor = requireWriter(locals.actor);
-	if (request.headers.get('content-type')?.split(';')[0] === 'text/plain') {
-		await upload(actor, params.id, request.body, true);
+	const type = request.headers.get('content-type')?.split(';')[0];
+	if (type === 'text/plain' || type === 'application/octet-stream') {
+		await upload(actor, params.id, request.body, true, request.headers.get('if-match'));
 	} else {
 		const { shared } = await readBody(request, z.object({ shared: z.boolean() }));
 		shareAttachment(actor, params.id, shared);
