@@ -31,7 +31,7 @@ before(async () => {
 		['Tea timer', 'bug', 'The timer jumps when I switch tabs', 'open']
 	];
 	for (const [index, [where, kind, title, status]] of notes.entries()) {
-		const attachment = { id: randomUUID(), kind: 'screenshot', name: 's.png', type: 'image/png' };
+		const attachment = { id: randomUUID(), name: 's.png', type: 'image/png' };
 		const at = now - (notes.length - index) * 47 * 60_000;
 		const { body } = await call(errata, token, 'POST', 'notes', {
 			id: randomUUID(),
@@ -46,13 +46,6 @@ before(async () => {
 				// Clients choose these labels, so one may be the same as ours.
 				device: { Browser: 'Chrome 143 on macOS', Screen: '1280 × 800 at 2x' }
 			},
-			data: { secondsLeft: 180, running: true },
-			logs: [
-				{ time: at - 9000, level: 'info', message: 'Timer started', source: 'sdk' },
-				{ time: at - 7000, level: 'warn', message: 'Kettle temperature is missing', source: 'sdk' },
-				{ time: at - 6000, level: 'info', message: 'Brew log: sencha', source: 'app' },
-				{ time: at - 5000, level: 'error', message: 'Uncaught TypeError: null.pour', source: 'sdk' }
-			],
 			attachments: index % 2 ? [] : [{ ...attachment, size: picture.length }]
 		});
 		if (!(index % 2)) {

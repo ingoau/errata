@@ -1,5 +1,5 @@
 import { countNotes, deleteNote, putNote, queuedNotes, readConnection } from './store.ts';
-import type { Connection, NotePayload, QueuedNote, Target } from './types.ts';
+import type { Connection, Destination, NotePayload, QueuedNote, Target } from './types.ts';
 
 export class SendError extends Error {
 	/** The HTTP status, or 0 if the server could not be reached. */
@@ -27,6 +27,7 @@ async function call(
 		method,
 		body,
 		credentials: 'omit',
+		redirect: 'error',
 		headers: {
 			accept: 'application/json',
 			authorization: `Bearer ${token}`,
@@ -48,15 +49,17 @@ async function call(
 /** Checks a connection code and finds out which project it belongs to. */
 export async function lookUp(connection: Connection): Promise<Target> {
 	const me = await (await call(connection, 'GET', 'me')).json();
-	return { project: me.project, device: me.device, maxAttachmentBytes: me.maxAttachmentBytes };
+	if (!me.projectId || !me.userId) throw new SendError('Expected an Errata device connection', 400);
+	return {
+		server: connection.server, projectId: me.projectId, userId: me.userId,
+		project: me.project, device: me.device, maxAttachmentBytes: me.maxAttachmentBytes
+	};
 }
 
 /** Sends one note, remembering each finished step so that a retry carries on from there. */
 async function send(connection: Connection, item: QueuedNote) {
-	if (item.progress?.token !== connection.token) {
-		// The first attempt, or this browser was connected anew. A new code may lead to another
-		// project, out of reach of whatever was already sent, so start over as a new note.
-		item.progress = { token: connection.token, noteId: uuid(), created: false };
+	if (!item.progress) {
+		item.progress = { noteId: uuid(), created: false };
 		for (const file of item.files) Object.assign(file, { id: uuid(), sent: false });
 		await putNote(item);
 	}
@@ -65,9 +68,9 @@ async function send(connection: Connection, item: QueuedNote) {
 		const payload: NotePayload = {
 			...item.note,
 			id: progress.noteId,
-			attachments: item.files.map(({ id, kind, name, blob }) => ({
+			attachments: item.files.map(({ id, shared, name, blob }) => ({
 				id: id!,
-				kind,
+				shared,
 				name,
 				type: blob.type || 'application/octet-stream',
 				size: blob.size
@@ -100,6 +103,10 @@ export function uuid() {
 	return hex.replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/, '$1-$2-$3-$4-$5');
 }
 
+export function sameDestination(a: Destination, b: Destination) {
+	return a.server === b.server && a.projectId === b.projectId && a.userId === b.userId;
+}
+
 let timer: ReturnType<typeof setTimeout> | undefined;
 let delay = 0;
 
@@ -118,7 +125,7 @@ const alone = async (work: () => Promise<unknown>) =>
 export const discard = (id: string) => alone(() => deleteNote(id));
 
 /**
- * Sends everything that is waiting. Throws the first problem it runs into, after arranging to
+ * Sends notes bound to the current destination. Throws the first problem it runs into, after arranging to
  * try again. Notes only ever leave the queue once the server has all of them.
  */
 export async function flush(): Promise<void> {
@@ -126,7 +133,17 @@ export async function flush(): Promise<void> {
 	if (!connection) throw new SendError('This browser is not connected to Errata', 401);
 	let problem: unknown;
 	const work = async () => {
-		for (const item of await queuedNotes()) {
+		const notes = await queuedNotes();
+		if (!notes.length) return;
+		let destination: Target;
+		try {
+			destination = await lookUp(connection);
+		} catch (error) {
+			problem = error;
+			return;
+		}
+		for (const item of notes) {
+			if (!sameDestination(item.target, destination)) continue;
 			try {
 				await send(connection, item);
 			} catch (error) {

@@ -147,9 +147,6 @@
 									{/if}
 								</span>
 							</span>
-							{#if note.screenshot}
-								<img src={note.screenshot} alt="" loading="lazy" />
-							{/if}
 						</a>
 					</li>
 				{/each}
@@ -291,16 +288,6 @@
 		display: inline-flex;
 		align-items: center;
 		gap: 0.25rem;
-	}
-
-	li img {
-		width: 3.25rem;
-		height: 3.25rem;
-		border-radius: 7px;
-		outline: 1px solid var(--edge);
-		outline-offset: -1px;
-		object-fit: cover;
-		object-position: top;
 	}
 
 	.empty {

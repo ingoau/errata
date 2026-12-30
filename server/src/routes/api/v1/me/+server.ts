@@ -8,6 +8,8 @@ export const GET: RequestHandler = ({ locals, request }) => {
 	const actor = requireActor(locals.actor, request);
 	return Response.json({
 		user: actor.user.name,
+		userId: actor.user.id,
+		projectId: actor.device ? actor.projects![0] : null,
 		device: actor.device?.name ?? null,
 		project: actor.device ? getProject(actor, actor.projects![0]).name : null,
 		canWrite: actor.canWrite,

@@ -5,7 +5,6 @@ import type { Connection, QueuedNote, Target } from './types.ts';
 const keys = {
 	enabled: 'errata.enabled',
 	connection: 'errata.connection',
-	target: 'errata.target',
 	draft: 'errata.draft'
 };
 
@@ -45,27 +44,34 @@ export function parseCode(code: string): Connection | null {
 	}
 }
 
-export const readConnection = () => parseCode(read(keys.connection) ?? '');
-
-export function saveConnection(connection: Connection | null, target: Target | null) {
-	write(keys.connection, connection && `${connection.server}/connect#${connection.token}`);
-	write(keys.target, target && JSON.stringify(target));
-}
-
-export function readTarget(): Target | null {
+function savedConnection(): { connection: Connection; target: Target } | null {
 	try {
-		return JSON.parse(read(keys.target) ?? 'null');
+		const value = JSON.parse(read(keys.connection) ?? 'null');
+		if (!value?.target?.userId || !value.target.projectId ||
+			value.target.server !== value.connection.server || !value.connection.token) return null;
+		return value;
 	} catch {
 		return null;
 	}
+}
+
+export const readConnection = () => savedConnection()?.connection ?? null;
+export const readTarget = () => savedConnection()?.target ?? null;
+
+export function saveConnection(connection: Connection | null, target: Target | null) {
+	write(keys.connection, connection && target && JSON.stringify({ connection, target }));
 }
 
 let database: Promise<IDBDatabase> | undefined;
 
 function openDatabase(): Promise<IDBDatabase> {
 	return (database ??= new Promise<IDBDatabase>((resolve, reject) => {
-		const request = indexedDB.open('errata', 1);
-		request.onupgradeneeded = () => request.result.createObjectStore('notes', { keyPath: 'id' });
+		const request = indexedDB.open('errata', 2);
+		request.onupgradeneeded = () => {
+			const db = request.result;
+			if (db.objectStoreNames.contains('notes')) db.deleteObjectStore('notes');
+			db.createObjectStore('notes', { keyPath: 'id' });
+		};
 		request.onsuccess = () => resolve(request.result);
 		request.onerror = () => reject(request.error);
 	}).catch((error) => {

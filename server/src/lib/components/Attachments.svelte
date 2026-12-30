@@ -2,23 +2,41 @@
 	import { FileDown, LoaderCircle, Trash2, X } from '@lucide/svelte';
 	import { Dialog } from 'bits-ui';
 	import { refreshAll } from '$app/navigation';
-	import { api, formatSize } from '#lib/api.ts';
+	import { api, formatSize, messageOf } from '#lib/api.ts';
 	import type { Attachment } from '#lib/objects.ts';
+	import TextFile from './TextFile.svelte';
 	import Confirm from './Confirm.svelte';
 
 	let { files }: { files: Attachment[] } = $props();
 
 	const isImage = (file: Attachment) => /^image\/(png|jpeg|gif|webp|avif)$/.test(file.type);
 	const media = $derived(
-		files.filter((file) => file.uploaded && (isImage(file) || file.type.startsWith('video/')))
+		files.filter((file) => file.uploaded && !file.isText && (isImage(file) || file.type.startsWith('video/')))
 	);
 	const others = $derived(files.filter((file) => !media.includes(file)));
 
 	let toDelete = $state<Attachment | null>(null);
+
+	let problem = $state('');
+	async function toggle(file: Attachment) {
+		problem = '';
+		try {
+			await api('PATCH', `attachments/${file.id}`, { shared: !file.shared });
+			await refreshAll();
+		} catch (error) {
+			problem = messageOf(error);
+		}
+	}
 </script>
 
-{#snippet remove(file: Attachment)}
+{#if problem}<p role="alert">{problem}</p>{/if}
+
+{#snippet actions(file: Attachment)}
 	{#if file.mine}
+		<button class="button quiet" aria-pressed={file.shared} onclick={() => toggle(file)}
+			aria-label="Share {file.name} with project">
+			{file.shared ? 'Shared · Make private' : 'Private · Share with project'}
+		</button>
 		<button class="button delete" onclick={() => (toDelete = file)}>
 			<Trash2 size={15} /> Delete<span class="visually-hidden"> {file.name}</span>
 		</button>
@@ -32,7 +50,7 @@
 				{#if isImage(file)}
 					<Dialog.Root>
 						<Dialog.Trigger class="thumbnail" aria-label="View {file.name}">
-							<img src={file.url} alt={file.kind === 'screenshot' ? 'Screenshot' : file.name} />
+							<img src={file.url} alt={file.name} />
 						</Dialog.Trigger>
 						<Dialog.Portal>
 							<Dialog.Overlay class="modal-overlay lightbox-overlay fade" />
@@ -48,9 +66,9 @@
 				{/if}
 				<figcaption>
 					<a href={file.url} download={file.name}>
-						{file.kind === 'screenshot' ? 'Screenshot' : file.name}
+						{file.name}
 					</a>
-					{@render remove(file)}
+					{@render actions(file)}
 				</figcaption>
 			</figure>
 		{/each}
@@ -71,7 +89,10 @@
 				<span class="muted small">
 					{formatSize(file.size)}{file.uploaded ? '' : ', still uploading'}
 				</span>
-				{@render remove(file)}
+				{@render actions(file)}
+				{#if file.uploaded && file.isText}
+					<TextFile {file} />
+				{/if}
 			</li>
 		{/each}
 	</ul>
@@ -123,6 +144,7 @@
 
 	figcaption {
 		display: flex;
+		flex-wrap: wrap;
 		align-items: center;
 		justify-content: space-between;
 		gap: 0.75rem;
@@ -137,6 +159,8 @@
 
 	li {
 		display: flex;
+		flex-wrap: wrap;
+		margin-bottom: 0.6rem;
 		align-items: center;
 		gap: 0.6rem;
 		min-height: 2.25rem;

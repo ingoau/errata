@@ -31,8 +31,8 @@ const cors = {
 	'access-control-allow-origin': '*',
 	'access-control-allow-methods': 'GET, POST, PUT, PATCH, DELETE',
 	'access-control-allow-headers':
-		'Authorization, Content-Type, Mcp-Protocol-Version, Mcp-Method, Mcp-Name, Mcp-Session-Id, Last-Event-Id',
-	'access-control-expose-headers': 'WWW-Authenticate',
+		'Authorization, Content-Type, If-Match, Mcp-Protocol-Version, Mcp-Method, Mcp-Name, Mcp-Session-Id, Last-Event-Id',
+	'access-control-expose-headers': 'WWW-Authenticate, ETag',
 	'access-control-max-age': '86400'
 };
 const crossOrigin = /^\/(api\/v1\/|mcp$|\.well-known\/|api\/auth\/oauth2\/(token|register|revoke)$|api\/auth\/jwks$)/;
@@ -51,6 +51,11 @@ export const handle: Handle = async ({ event, resolve }) => {
 		event.locals.actor =
 			building || pathname === '/mcp' ? null : await resolveActor(event.request, origin);
 		response = await resolve(event);
+	}
+
+	// Note payloads and counts depend on the viewer and on current file sharing.
+	if (pathname.startsWith('/api/v1/notes') || pathname.startsWith('/notes')) {
+		response.headers.set('cache-control', 'private, no-store');
 	}
 
 	if (allowCors) {

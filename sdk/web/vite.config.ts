@@ -13,10 +13,7 @@ export default defineConfig({
 		lib: { entry: 'src/index.ts', formats: ['es'], fileName: 'index' },
 		rolldownOptions: {
 			output: {
-				chunkFileNames: '[name].js',
-				// Marks every source as third-party in the source maps, so that browser consoles
-				// skip our console wrapper and link each message to the code that logged it.
-				sourcemapIgnoreList: () => true
+				chunkFileNames: '[name].js'
 			}
 		}
 	}

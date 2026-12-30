@@ -24,7 +24,10 @@ internal class SendException(message: String, val status: Int) : Exception(messa
 }
 
 /** What the list of pending notes shows of a note. */
-internal class PendingNote(val id: String, val title: String, val createdAt: Long, val files: Int)
+internal class PendingNote(
+    val id: String, val title: String, val createdAt: Long, val files: Int,
+    val destination: Destination, val project: String,
+)
 
 /** Notes waiting on this device until the server has all of them, each in a folder of its own. */
 internal object Outbox {
@@ -53,33 +56,37 @@ internal object Outbox {
             val item = JSONObject(File(dir, NOTE).readText())
             val note = item.getJSONObject("note")
             val title = note.getString("body").trim().lineSequence().first()
-            PendingNote(dir.name, title, note.getLong("createdAt"), item.getJSONArray("files").length())
+            val target = item.getJSONObject("target")
+            PendingNote(
+                dir.name, title, note.getLong("createdAt"), item.getJSONArray("files").length(),
+                Destination.read(target), target.getString("project"),
+            )
         }.getOrNull() // It was sent just now.
     }.sortedBy { it.createdAt }
 
     fun delete(context: Context, id: String) = File(dir(context), id).deleteRecursively()
 
-    fun attachment(path: String, kind: String, name: String, type: String): JSONObject =
-        JSONObject().put("path", path).put("kind", kind).put("name", name).put("type", type)
-
     /** Turns a folder with a note's files into a waiting note. */
-    fun add(context: Context, from: File, note: JSONObject, files: List<JSONObject>): String {
+    fun add(context: Context, from: File, note: JSONObject, files: List<JSONObject>, target: Target): String {
         val id = UUID.randomUUID().toString()
-        val item = JSONObject().put("note", note).put("files", JSONArray(files))
+        val item = JSONObject()
+            .put("target", target.destination.json().put("project", target.project))
+            .put("note", note).put("files", JSONArray(files))
         File(from, NOTE).writeSafely(item.toString())
         dir(context).mkdirs()
         check(from.renameTo(File(dir(context), id))) { "Could not save the note" }
         return id
     }
 
-    /** Sends everything that is waiting. Throws the first problem it runs into. */
+    /** Sends notes bound to the current destination. Throws the first problem it runs into. */
     fun flush(context: Context) {
         val connection = Settings.of(context).connection
             ?: throw SendException("This device is not connected to Errata", 401)
+        val destination = lookUp(connection).destination
         var problem: SendException? = null
         for (item in items(context)) {
             try {
-                send(connection, item)
+                send(connection, destination, item)
             } catch (error: SendException) {
                 problem = problem ?: error
                 // Without a connection the others would only fail as well.
@@ -90,18 +97,17 @@ internal object Outbox {
     }
 
     /** Sends one note, remembering each finished step so that a retry carries on from there. */
-    private fun send(connection: Connection, dir: File) {
+    private fun send(connection: Connection, destination: Destination, dir: File) {
         val file = File(dir, NOTE)
         val item = JSONObject(file.readText())
+        if (Destination.read(item.getJSONObject("target")) != destination) return
         val files = item.getJSONArray("files").objects()
         val save = { file.writeSafely(item.toString()) }
 
-        if (item.optJSONObject("progress")?.getString("token") != connection.token) {
-            // The first attempt, or this device was connected anew. A new code may lead to another
-            // project, out of reach of whatever was already sent, so start over as a new note.
+        if (!item.has("progress")) {
             item.put(
                 "progress",
-                JSONObject().put("token", connection.token)
+                JSONObject()
                     .put("noteId", UUID.randomUUID().toString()).put("created", false)
             )
             files.forEach { it.put("id", UUID.randomUUID().toString()).put("sent", false) }
@@ -110,7 +116,7 @@ internal object Outbox {
         val progress = item.getJSONObject("progress")
         if (!progress.getBoolean("created")) {
             val attachments = files.map {
-                JSONObject().put("id", it["id"]).put("kind", it["kind"]).put("name", it["name"])
+                JSONObject().put("id", it["id"]).put("shared", it["shared"]).put("name", it["name"])
                     .put("type", it["type"]).put("size", File(dir, it.getString("path")).length())
             }
             val payload = JSONObject(item.getJSONObject("note").toString())
@@ -137,13 +143,17 @@ internal object Outbox {
     /** Checks a connection code and finds out which project it belongs to. */
     fun lookUp(connection: Connection): Target {
         val me = JSONObject(call(connection, "GET", "me"))
-        return Target(me.getString("project"), me.getString("device"), me.getLong("maxAttachmentBytes"))
+        return Target(
+            me.getString("project"), me.getString("device"), me.getLong("maxAttachmentBytes"),
+            Destination(connection.server, me.getString("projectId"), me.getString("userId")),
+        )
     }
 
     /** @param body JSON or a file. */
     private fun call(connection: Connection, method: String, path: String, body: Any? = null): String {
         val http = URL("${connection.server}/api/v1/$path").openConnection() as HttpURLConnection
         try {
+            http.instanceFollowRedirects = false
             http.requestMethod = method
             http.connectTimeout = 15_000
             http.readTimeout = 60_000

@@ -39,12 +39,10 @@ export const isErrataOn = () => localStorage.getItem('errata.enabled') === '1';
 
 export const setErrataOn = async (on) => (await load()).setEnabled(on);
 
-/** Call this directly from a click or key handler. Browsers only allow a screenshot right then. */
 export function writeNote() {
 	errata?.open({
-		// Both are optional. Pass whatever helps to understand a bug later.
-		data: { user: 'id', route: location.pathname },
-		logs: [] // From your own logger: { time: Date.now(), level: 'info', message: '…' }
+		screen: location.pathname,
+		attachments: [new File([JSON.stringify({ route: location.pathname })], 'route.json')]
 	});
 }
 
@@ -60,7 +58,7 @@ export function startErrata() {
 }
 ```
 
-Call `startErrata()` once in the browser as early as possible so log capture starts immediately.
+Call `startErrata()` once in the browser to set up the shortcut and resume pending uploads.
 
 Add a toggle in developer settings, plus a button for phones without a keyboard:
 
@@ -92,11 +90,10 @@ export default {
 
 ## 4. Allow it in your security headers
 
-Only needed if your app sets `Content-Security-Policy` or `Permissions-Policy`:
+Only needed if your app sets `Content-Security-Policy`:
 
 ```
-Content-Security-Policy: connect-src https://errata.example.com; img-src blob: data:; style-src 'unsafe-inline'
-Permissions-Policy: display-capture=(self)
+Content-Security-Policy: connect-src https://errata.example.com; style-src 'unsafe-inline'
 ```
 
 Merge these directives into your existing headers. No scripts are loaded from the Errata server.
@@ -105,8 +102,7 @@ Merge these directives into your existing headers. No scripts are loaded from th
 
 1. In the Errata dashboard, open or create the project, click **Add device**, and copy the connection code.
 2. In your app, turn on Errata and press Alt+Shift+F (Option+Shift+F on macOS).
-3. Select the tab in the browser prompt for a real screenshot, or cancel to fall back to a DOM render.
-4. Paste the connection code, write a note and send it.
+3. Paste the connection code, write a note and send it.
 
 ## API
 
@@ -114,11 +110,11 @@ Merge these directives into your existing headers. No scripts are loaded from th
 | --- | --- |
 | `configure({ version, commit })` | Call once at startup |
 | `setEnabled(on)`, `isEnabled()` | Toggle Errata on or off immediately without reloading |
-| `open({ data, logs, screen })` | Capture a screenshot and open the note form. Does nothing while off. `screen` defaults to the current URL |
+| `open({ attachments, screen })` | Offer an optional array of `File` objects and open the note form. Does nothing while off. `screen` defaults to the current URL |
 | `isConnected()`, `disconnect()` | Check whether a connection code is saved, or clear it |
 
-While enabled, the SDK keeps the last 1000 console lines, uncaught errors and unhandled rejections in memory as text. While off, it does not wrap `console`.
+The sender can remove any offered file. Each file is private to the uploader unless they select **Share with project**. Errata does not read console output or take screenshots.
 
 Notes are saved in the browser before sending. Failed sends retry automatically in the background, when back online, and after a reload while Errata stays on. Pending notes appear in the form, where you can retry or delete them.
 
-To attach files, pick them, paste them into the note or drop them on the form.
+Pending uploads only resume on the original server, project and user account. A new device code for that same destination works. To attach files manually, pick them, paste them into the note or drop them on the form.

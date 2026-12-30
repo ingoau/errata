@@ -2,12 +2,10 @@ import { error } from '@sveltejs/kit';
 import { z } from 'zod';
 import {
 	kinds,
-	levels,
 	statuses,
 	titleOf,
 	type Comment,
 	type Kind,
-	type LogLine,
 	type Note,
 	type NoteContext,
 	type NoteSummary,
@@ -24,25 +22,8 @@ import {
 } from './attachments.ts';
 import { all, get, run, transaction } from './db.ts';
 
-/** Accepts the names that common loggers use and folds them into the four levels we show. */
-const level = z.preprocess((value) => {
-	const name = String(value).toLowerCase();
-	if (name === 'verbose' || name === 'trace') return 'debug';
-	if (name === 'log' || name === 'notice') return 'info';
-	if (name === 'warning') return 'warn';
-	if (name === 'fatal' || name === 'critical' || name === 'assert') return 'error';
-	return name;
-}, z.enum(levels).catch('info'));
-
 /** Text from an app, cut to size. Refusing it would leave the note stuck on somebody's device. */
 const cut = (max: number) => z.string().transform((text) => text.slice(0, max));
-
-const logLine = z.object({
-	time: z.number(),
-	level,
-	message: cut(20_000),
-	source: z.enum(['sdk', 'app']).default('app')
-});
 
 export const newNote = z.object({
 	/** Made by the client, so that sending the same note twice only creates it once. */
@@ -60,11 +41,6 @@ export const newNote = z.object({
 			device: z.record(z.string().max(200), cut(4000)).optional()
 		})
 		.default({}),
-	data: z.json().optional(),
-	logs: z
-		.array(logLine)
-		.transform((lines) => lines.slice(-20_000))
-		.default([]),
 	attachments: z.array(declaration).default([])
 });
 
@@ -94,21 +70,22 @@ export function createNote(actor: Actor, input: z.output<typeof newNote>): numbe
 	if (!canSeeProject(actor, projectId) || !get('select 1 from project where id = ?', projectId)) {
 		error(404, 'Project not found');
 	}
-	const existing = get<{ id: number; created_by: string }>(
-		'select id, created_by from note where uid = ?',
+	const existing = get<{ id: number; created_by: string; project_id: string }>(
+		'select id, created_by, project_id from note where uid = ?',
 		input.id
 	);
 	if (existing) {
-		if (existing.created_by !== actor.user.id) error(409, 'Note ID is already in use');
+		if (existing.created_by !== actor.user.id || existing.project_id !== projectId) {
+			error(409, 'Note ID is already in use');
+		}
 		return existing.id;
 	}
 	const now = Date.now();
-	const logs = input.logs.sort((a, b) => a.time - b.time);
 	return transaction(() => {
 		const { id } = get<{ id: number }>(
 			`insert into note (uid, project_id, device_id, kind, body, created_by, via, created_at,
-				received_at, context, data, logs)
-			 values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) returning id`,
+				received_at, context)
+			 values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) returning id`,
 			input.id,
 			projectId,
 			actor.device?.id ?? null,
@@ -119,9 +96,7 @@ export function createNote(actor: Actor, input: z.output<typeof newNote>): numbe
 			// A note written offline keeps the time it was written, unless that clock is ahead.
 			Math.min(input.createdAt ?? now, now),
 			now,
-			JSON.stringify(input.context),
-			input.data == null ? null : JSON.stringify(input.data),
-			JSON.stringify(logs)
+			JSON.stringify(input.context)
 		)!;
 		declareAttachments(actor, id, null, input.attachments);
 		return id;
@@ -141,16 +116,18 @@ interface SummaryRow {
 	createdAt: number;
 	comments: number;
 	attachments: number;
-	screenshotId: string | null;
 }
+
+// Hide a file-only comment entirely from viewers who cannot see any of its files.
+const visibleComment = `(c.body != '' or exists (
+	select 1 from attachment f where f.comment_id = c.id and (f.shared or f.created_by = ?)
+))`;
 
 const summaryColumns = `
 	n.id, n.project_id projectId, p.name projectName, n.kind, n.status, n.body, d.name device,
 	u.name author, n.via, n.created_at createdAt,
-	(select count(*) from comment c where c.note_id = n.id) comments,
-	(select count(*) from attachment a where a.note_id = n.id and a.kind != 'screenshot') attachments,
-	(select a.id from attachment a where a.note_id = n.id and a.kind = 'screenshot'
-		and a.uploaded_at is not null limit 1) screenshotId`;
+	(select count(*) from comment c where c.note_id = n.id and ${visibleComment}) comments,
+	(select count(*) from attachment a where a.note_id = n.id and (a.shared or a.created_by = ?)) attachments`;
 
 const noteTables = `
 	from note n
@@ -158,11 +135,10 @@ const noteTables = `
 	join user u on u.id = n.created_by
 	left join device d on d.id = n.device_id`;
 
-const toSummary = ({ body, via, screenshotId, ...row }: SummaryRow): NoteSummary => ({
+const toSummary = ({ body, via, ...row }: SummaryRow): NoteSummary => ({
 	...row,
 	title: titleOf(body),
-	author: byline(row.author, via),
-	screenshot: screenshotId && `/api/v1/attachments/${screenshotId}`
+	author: byline(row.author, via)
 });
 
 function conditions(actor: Actor, filter: z.output<typeof noteFilter>) {
@@ -199,6 +175,8 @@ export function listNotes(actor: Actor, filter: z.output<typeof noteFilter>): No
 	return all<SummaryRow>(
 		`select ${summaryColumns} ${noteTables} where ${where.join(' and ')}
 		 order by n.id desc limit ?`,
+		actor.user.id,
+		actor.user.id,
 		...params,
 		filter.limit
 	).map(toSummary);
@@ -221,8 +199,6 @@ type NoteRow = SummaryRow & {
 	creatorId: string;
 	receivedAt: number;
 	context: string;
-	data: string | null;
-	logs: string;
 };
 
 function findNote(actor: Actor, id: number): { projectId: string; creatorId: string; status: Status } {
@@ -237,9 +213,10 @@ function findNote(actor: Actor, id: number): { projectId: string; creatorId: str
 export function getNote(actor: Actor, id: number): Note {
 	findNote(actor, id);
 	const row = get<NoteRow>(
-		`select ${summaryColumns}, n.created_by creatorId, n.received_at receivedAt, n.context, n.data,
-			n.logs
+		`select ${summaryColumns}, n.created_by creatorId, n.received_at receivedAt, n.context
 		 ${noteTables} where n.id = ?`,
+		actor.user.id,
+		actor.user.id,
 		id
 	)!;
 	const attachments = listAttachments(actor, id);
@@ -252,8 +229,9 @@ export function getNote(actor: Actor, id: number): Note {
 		createdAt: number;
 	}>(
 		`select c.id, c.body, u.name author, c.created_by creatorId, c.via, c.created_at createdAt
-		 from comment c join user u on u.id = c.created_by where c.note_id = ? order by c.created_at`,
-		id
+		 from comment c join user u on u.id = c.created_by where c.note_id = ? and ${visibleComment} order by c.created_at`,
+		id,
+		actor.user.id
 	).map(
 		({ creatorId, via, ...comment }): Comment => ({
 			...comment,
@@ -288,8 +266,6 @@ export function getNote(actor: Actor, id: number): Note {
 		createdAt: row.createdAt,
 		receivedAt: row.receivedAt,
 		context: JSON.parse(row.context) as NoteContext,
-		data: row.data === null ? null : JSON.parse(row.data),
-		logs: JSON.parse(row.logs) as LogLine[],
 		attachments: attachments.filter((file) => !file.commentId),
 		comments,
 		statusChanges,
@@ -320,7 +296,7 @@ export async function deleteNote(actor: Actor, id: number) {
 	if (note.creatorId !== actor.user.id && !isAdmin(actor)) {
 		error(403, 'You can only delete notes you created');
 	}
-	const files = all<{ id: string }>('select id from attachment where note_id = ?', id);
+	const files = all<{ id: string }>('select storage_key id from attachment where note_id = ?', id);
 	run('delete from note where id = ?', id);
 	await deleteFiles(files.map((file) => file.id));
 }
@@ -356,7 +332,7 @@ export async function deleteComment(actor: Actor, id: string) {
 	);
 	if (!comment || !canSeeProject(actor, comment.projectId)) error(404, 'Comment not found');
 	if (comment.creatorId !== actor.user.id) error(403, 'You can only delete your own comments');
-	const files = all<{ id: string }>('select id from attachment where comment_id = ?', id);
+	const files = all<{ id: string }>('select storage_key id from attachment where comment_id = ?', id);
 	run('delete from comment where id = ?', id);
 	await deleteFiles(files.map((file) => file.id));
 }

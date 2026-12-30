@@ -3,6 +3,7 @@ import { after, before, test } from 'node:test';
 import {
 	api,
 	claim,
+	joinWith,
 	launch,
 	newPerson,
 	pasteImage,
@@ -11,14 +12,10 @@ import {
 	startExample
 } from './helpers.js';
 
-/** Answers for the browser's own prompt, which nothing can click in a headless browser. */
-const ACCEPT = '--auto-accept-this-tab-capture';
-const REJECT = '--auto-reject-this-tab-capture';
-
 let errata, example, browser, owner, code, otherCode;
 
 before(async () => {
-	[errata, example, browser] = await Promise.all([startErrata(), startExample(), launch([ACCEPT])]);
+	[errata, example, browser] = await Promise.all([startErrata(), startExample(), launch()]);
 	owner = (await claim(errata, browser)).page;
 	code = await addDevice('Tea timer', 'Laptop');
 	otherCode = await addDevice('Coffee timer', 'Laptop');
@@ -31,11 +28,19 @@ after(async () => {
 });
 
 const devices = {};
+const connections = new Map();
 async function addDevice(project, name) {
 	const created = (await api(owner, 'POST', 'projects', { name: project })).body;
 	const id = created.project?.id;
 	const { body } = await api(owner, 'POST', `projects/${id}/devices`, { name });
 	devices[project] = body.device.id;
+	const token = body.code.split('#')[1];
+	const me = await (await fetch(`${errata.url}/api/v1/me`, {
+		headers: { authorization: `Bearer ${token}` }
+	})).json();
+	connections.set(body.code, JSON.stringify({
+		connection: { server: errata.url, token }, target: { server: errata.url, ...me }
+	}));
 	return body.code;
 }
 
@@ -49,7 +54,7 @@ async function visitor(options, connection = code) {
 				localStorage.setItem('errata.connection', connection);
 			}
 		},
-		[connection]
+		[connections.get(connection)]
 	);
 	await page.goto(example.url);
 	return { page, context, problems, dialog: page.locator('errata-dialog') };
@@ -112,7 +117,7 @@ test('a note written while the server is away is sent after a reload', async () 
 	await context.unroute(`${errata.url}/**`);
 	await page.reload();
 	const { note } = await arrived('Written offline');
-	assert.deepEqual(note.attachments.map(({ kind }) => kind).sort(), ['file', 'screenshot']);
+	assert.deepEqual(note.attachments.map(({ name }) => name).sort(), ['file.txt', 'tea.json']);
 	while (await queued(page)) await page.waitForTimeout(100);
 	await context.close();
 });
@@ -136,7 +141,7 @@ test('the form opens even if the app was offline before it was ever used', async
 	const person = await visitor();
 	const { page, context, dialog } = person;
 	await page.waitForFunction(
-		() => performance.getEntriesByType('resource').filter(({ name }) => /dialog|dist\/dist/.test(name)).length === 2
+		() => performance.getEntriesByType('resource').some(({ name }) => name.endsWith('/dialog.js'))
 	);
 	await page.waitForLoadState('networkidle');
 	await context.setOffline(true);
@@ -147,14 +152,20 @@ test('the form opens even if the app was offline before it was ever used', async
 	await context.close();
 });
 
-test('the form opens even if the browser never delivers a picture', async () => {
-	const person = await visitor();
-	const { page, context, dialog } = person;
-	await page.evaluate(() => (HTMLMediaElement.prototype.play = () => new Promise(() => {})));
-	await write(person, 'No frames');
+test('only the selected files are sent and screen capture is never requested', async () => {
+	const { page, context, dialog } = await visitor();
+	await page.evaluate(() => {
+		navigator.mediaDevices.getDisplayMedia = () => { window.captured = true; };
+	});
+	await page.keyboard.press('Alt+Shift+KeyF');
+	await dialog.getByRole('button', { name: 'Remove tea.json' }).click();
+	await dialog.getByLabel('Note', { exact: true }).fill('No automatic files');
+	await dialog.getByRole('button', { name: 'Send note' }).click();
 	await dialog.getByText('Sent').waitFor();
-	const { note } = await arrived('No frames');
-	assert.deepEqual(note.attachments.map(({ kind }) => kind), ['screenshot'], 'drawn instead');
+	const { note } = await arrived('No automatic files');
+	assert.deepEqual(note.attachments, []);
+	assert.ok(!('logs' in note) && !('data' in note));
+	assert.equal(await page.evaluate(() => !!window.captured), false);
 	await context.close();
 });
 
@@ -217,7 +228,7 @@ test('an upload that breaks halfway carries on without a duplicate', async () =>
 	await context.close();
 });
 
-test('after a device is revoked, its note goes out whole through the next connection', async () => {
+test('a new project cannot receive pending files, but a replacement code can resume them', async () => {
 	const person = await visitor();
 	const { page, context, dialog } = person;
 	// The note itself still arrives, then the device is revoked before its files do.
@@ -231,15 +242,56 @@ test('after a device is revoked, its note goes out whole through the next connec
 	await dialog.getByText('Saved in this browser. Connect again to send it.').waitFor();
 	await screenshot(page, '57-sdk-revoked-saved');
 	await dialog.getByRole('button', { name: 'Connect again' }).click();
-	await dialog.getByText('1 pending note will be sent once you connect.').waitFor();
+	await dialog.getByText('1 pending note can only be sent').waitFor();
 	await dialog.getByLabel('Connection code').fill(otherCode);
 	await dialog.getByRole('button', { name: 'Connect', exact: true }).click();
+	await dialog.getByText('Connect to the original server').waitFor();
+	assert.equal(await queued(page), 1);
+	const { notes } = (await api(owner, 'GET', 'notes')).body;
+	const [original] = notes.filter((note) => note.title === 'Revoked halfway');
+	assert.equal(original.projectName, 'Tea timer');
+	const replacement = await api(owner, 'POST', `projects/${original.projectId}/devices`, { name: 'New' });
+	await dialog.getByRole('button', { name: 'Connect again' }).click();
+	await dialog.getByLabel('Connection code').fill(replacement.body.code);
+	await dialog.getByRole('button', { name: 'Connect', exact: true }).click();
 	await dialog.getByText('Sent').waitFor();
-	const { note } = await arrived('Revoked halfway');
-	assert.equal(note.projectName ?? note.project?.name, 'Coffee timer');
+	const { note, count } = await arrived('Revoked halfway');
+	assert.equal(count, 1);
+	assert.equal(note.id, original.id);
 	assert.equal(note.attachments.length, 2);
 	assert.equal(await queued(page), 0);
 	await context.close();
+});
+
+test('a different uploader on the same project cannot receive a pending note', async () => {
+	const { url } = (await api(owner, 'POST', 'invites')).body;
+	const other = await newPerson(browser);
+	await joinWith(other, url, 'Sam');
+	const projectId = JSON.parse(connections.get(otherCode)).target.projectId;
+	const device = await api(other.page, 'POST', `projects/${projectId}/devices`, { name: 'Laptop' });
+	const person = await visitor({}, otherCode);
+	const { page, context, dialog } = person;
+	await context.route(`${errata.url}/**`, (route) => route.abort());
+	await write(person, 'Bound to the uploader', 'private');
+	await dialog.getByText('Saved in this browser.').waitFor();
+	await context.unroute(`${errata.url}/**`);
+	const reconnect = async (code) => {
+		await dialog.getByRole('button', { name: 'Connect again' }).click();
+		await dialog.getByLabel('Connection code').fill(code);
+		await dialog.getByRole('button', { name: 'Connect', exact: true }).click();
+	};
+	await reconnect(device.body.code);
+	await dialog.getByText('Connect to the original server').waitFor();
+	assert.equal(await queued(page), 1);
+	const notes = (await api(owner, 'GET', 'notes?search=Bound%20to%20the%20uploader')).body.notes;
+	assert.deepEqual(notes, []);
+	await reconnect(otherCode);
+	await dialog.getByText('Sent').waitFor();
+	const { note } = await arrived('Bound to the uploader');
+	assert.equal(note.author, 'Ingo');
+	assert.ok(note.attachments.every((file) => file.mine && !file.shared));
+	await context.close();
+	await other.context.close();
 });
 
 test('a revoked device is told before anything is written', async () => {
@@ -257,7 +309,7 @@ test('pending notes offer to connect again once the device is revoked', async ()
 	await context.route(`${errata.url}/**`, (route) => route.abort());
 	for (const text of ['Kept from before', 'Kept as well']) {
 		await write(person, text);
-		await dialog.getByText('Errata retries automatically').waitFor();
+		await dialog.getByText('Errata retries when connected').waitFor();
 		await close(dialog);
 	}
 	await api(owner, 'DELETE', `devices/${devices['Egg timer']}`);
@@ -273,9 +325,14 @@ test('pending notes offer to connect again once the device is revoked', async ()
 	await dialog.getByRole('button', { name: 'Connect again' }).click();
 	await dialog.getByLabel('Connection code').fill(otherCode);
 	await dialog.getByRole('button', { name: 'Connect', exact: true }).click();
-	await arrived('Kept from before');
-	await arrived('Kept as well');
-	assert.equal(await queued(page), 0);
+	await dialog.getByText('Goes to Coffee timer').waitFor();
+	await dialog.getByRole('button', { name: '2 pending notes' }).click();
+	await dialog.getByRole('button', { name: 'Connect again' }).waitFor();
+	await dialog.getByText(`Egg timer · ${errata.url}`).first().waitFor();
+	assert.equal(await dialog.getByRole('button', { name: 'Send now' }).count(), 0);
+	assert.equal(await queued(page), 2);
+	const { notes } = (await api(owner, 'GET', 'notes')).body;
+	assert.ok(!notes.some((note) => note.title.startsWith('Kept')));
 	await context.close();
 });
 
@@ -345,83 +402,24 @@ test('the form shrinks away, and only when it is meant to', async () => {
 	await context.close();
 });
 
-test('switching off puts the console back', async () => {
+test('enabling Errata leaves the console alone', async () => {
 	const { page, context } = await visitor({}, otherCode);
 	const wrapped = () => page.evaluate(() => !/native code/.test(console.log.toString()));
-	assert.equal(await wrapped(), true, 'on after loading');
+	assert.equal(await wrapped(), false, 'on after loading');
 	await page.getByLabel('Errata').uncheck();
 	assert.equal(await wrapped(), false);
 	await page.keyboard.press('Alt+Shift+KeyF');
 	assert.equal(await page.locator('errata-dialog').count(), 0, 'open() does nothing');
 	await page.getByLabel('Errata').check();
-	assert.equal(await wrapped(), true, 'on again without a reload');
+	assert.equal(await wrapped(), false, 'on again without a reload');
 	await context.close();
 });
-
-/** Reads the colours of a note's screenshot at some points, given as fractions of its size. */
-const colours = (id, points) =>
-	owner.evaluate(
-		async ([id, points]) => {
-			const image = await createImageBitmap(await (await fetch(`/api/v1/attachments/${id}`)).blob());
-			const canvas = new OffscreenCanvas(image.width, image.height);
-			const context = canvas.getContext('2d');
-			context.drawImage(image, 0, 0);
-			return points.map(([x, y]) => {
-				const [r, g, b] = context.getImageData(x * image.width, y * image.height, 1, 1).data;
-				const near = (value) => Math.round(value / 64);
-				return [near(r), near(g), near(b)].join();
-			});
-		},
-		[id, points]
-	);
-const BLUE = '0,0,4';
-const RED = '4,0,0';
-const GREEN = '0,2,0';
-
-for (const [name, answer] of [
-	['taken by the browser', ACCEPT],
-	['drawn from the page after pressing Cancel', REJECT]
-]) {
-	test(`the screenshot shows what was on screen, ${name}`, async () => {
-		const own = await launch([answer]);
-		const context = await own.newContext({ viewport: { width: 800, height: 600 } });
-		await context.addInitScript(
-			(code) => {
-				localStorage.setItem('errata.enabled', '1');
-				localStorage.setItem('errata.connection', code);
-				const capture = navigator.mediaDevices.getDisplayMedia;
-				navigator.mediaDevices.getDisplayMedia = async function (options) {
-					const stream = await capture.call(this, options);
-					window.captured = true;
-					return stream;
-				};
-			},
-			otherCode
-		);
-		const page = await context.newPage();
-		await page.goto(example.url.replace('examples/web/index.html', 'e2e/pages/scrolled.html'));
-		await page.evaluate(() => scrollTo(0, 700)); // Red ends in the middle of the window.
-		await page.getByRole('button', { name: 'Report' }).click();
-		const dialog = page.locator('errata-dialog');
-		await dialog.getByRole('textbox', { name: 'Note' }).fill(`Shot ${name}`);
-		await dialog.getByRole('button', { name: 'Send note' }).click();
-		await dialog.getByText('Sent').waitFor();
-		assert.equal(await page.evaluate(() => window.captured === true), answer === ACCEPT);
-		await own.close();
-
-		const { note } = await arrived(`Shot ${name}`);
-		const points = [[0.3, 0.04], [0.3, 0.25], [0.3, 0.75]];
-		assert.deepEqual(await colours(note.attachments[0].id, points), [BLUE, RED, GREEN]);
-	});
-}
 
 test('the form fits a phone', async () => {
 	const phone = { viewport: { width: 360, height: 640 }, hasTouch: true, isMobile: true };
 	const { page, context, dialog } = await visitor(phone, otherCode);
-	// Phones have no screen capture at all, so this also covers drawing it from the page.
-	await page.evaluate(() => (navigator.mediaDevices.getDisplayMedia = undefined));
 	await page.locator('#report').click();
-	await dialog.getByText('Include screenshot').waitFor();
+	await dialog.getByRole('button', { name: 'Remove tea.json' }).waitFor();
 	await dialog.getByText('Goes to Coffee timer').waitFor();
 	const { width, send } = await dialog.evaluate((element) => {
 		const box = element.shadowRoot.querySelector('dialog');

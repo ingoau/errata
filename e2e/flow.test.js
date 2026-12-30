@@ -18,7 +18,7 @@ before(async () => {
 	[errata, example, browser] = await Promise.all([
 		startErrata(),
 		startExample(),
-		launch(['--auto-accept-this-tab-capture'])
+		launch()
 	]);
 	owner = await newPerson(browser);
 });
@@ -99,7 +99,8 @@ test('a note from the example app', async () => {
 		mimeType: 'text/plain',
 		buffer: Buffer.from('1. Start\n2. Switch tab\n3. Come back')
 	});
-	await dialog.getByText('Include screenshot').waitFor();
+	assert.equal(await dialog.getByLabel('Share tea.json with project').isChecked(), false);
+	await dialog.getByLabel('Share steps.txt with project').check();
 	await screenshot(page, '05-sdk-form');
 	await dialog.getByRole('button', { name: 'Send note' }).click();
 	await dialog.getByText('Sent').waitFor();
@@ -117,14 +118,27 @@ test('the note in the dashboard, wide and narrow', async () => {
 	for (const text of ['1.4.2', '3f9c2ab', example.url, 'steps.txt', 'secondsLeft']) {
 		await page.locator('main').getByText(text).first().waitFor();
 	}
-	const logs = await page.getByRole('region', { name: 'Log lines' }).innerText();
-	const order = ['Timer started', 'guessing 80°C', 'Uncaught TypeError', 'Brew log'];
-	const positions = order.map((text) => logs.indexOf(text));
-	assert.ok(positions.every((at) => at >= 0), logs);
-	assert.deepEqual(positions, positions.toSorted((a, b) => a - b), 'merged in time order');
-
-	const image = page.getByRole('img', { name: 'Screenshot' });
-	assert.ok(await image.evaluate((img) => img.complete && img.naturalWidth > 600));
+	const steps = page.locator('li').filter({ has: page.getByRole('link', { name: 'steps.txt', exact: true }) }).last();
+	await steps.getByText('2. Switch tab').waitFor();
+	await steps.locator('.cm-lineNumbers').waitFor();
+	const json = page.locator('.cm-content[aria-label="tea.json"]');
+	await json.locator('.cm-line span').first().waitFor();
+	assert.equal(await steps.getByRole('button', { name: 'Share steps.txt with project' }).getAttribute('aria-pressed'), 'true');
+	await steps.getByRole('button', { name: 'Share steps.txt with project' }).click();
+	await steps.locator('[aria-pressed=false]').waitFor();
+	await steps.getByLabel('Word wrap').check();
+	await steps.locator('.cm-lineWrapping').waitFor();
+	await steps.getByRole('button', { name: 'Find', exact: true }).click();
+	await steps.locator('.cm-search input').first().pressSequentially('Switch');
+	await steps.locator('.cm-searchMatch').first().waitFor();
+	await page.keyboard.press('Escape');
+	await steps.getByText('Edit text').click();
+	await page.keyboard.press('ControlOrMeta+a');
+	await page.keyboard.insertText('Updated steps');
+	await steps.getByText('Save changes').click();
+	await steps.getByText('Edit text').waitFor();
+	await page.reload();
+	await page.getByText('Updated steps').waitFor();
 	await screenshot(page, '07-note-desktop');
 
 	await page.setViewportSize(PHONE);
@@ -159,4 +173,38 @@ test('status and comments in the dashboard', async () => {
 	await page.getByRole('link', { name: 'trace.json' }).waitFor();
 	await page.getByRole('button', { name: 'View image.png' }).waitFor();
 	await screenshot(page, '10-comment');
+});
+
+test('large files start with an inline range and expand into a virtualised editor', async () => {
+	const { page } = owner;
+	const file = await page.evaluate(async () => {
+		const id = crypto.randomUUID();
+		const body = '0123456789'.repeat(99) + '\n';
+		const contents = body.repeat(9000) + 'end of file';
+		const response = await fetch('/api/v1/notes/1/comments', {
+			method: 'POST',
+			headers: { 'content-type': 'application/json' },
+			body: JSON.stringify({
+				id: crypto.randomUUID(),
+				attachments: [{ id, name: 'large.bin', size: contents.length }]
+			})
+		});
+		if (!response.ok) throw new Error(await response.text());
+		const path = `/api/v1/attachments/${id}`;
+		const upload = await fetch(path, { method: 'PUT', body: contents });
+		if (!upload.ok) throw new Error(await upload.text());
+		return path;
+	});
+	const preview = page.waitForResponse((response) => response.url().endsWith(file));
+	await page.reload();
+	const response = await preview;
+	assert.equal(response.status(), 206);
+	assert.equal(response.headers()['content-length'], '262144');
+	const row = page.locator('li').filter({ has: page.getByRole('link', { name: 'large.bin' }) }).last();
+	await row.getByText('Load full text').click();
+	await row.getByText('Edit text').click();
+	await page.keyboard.press('ControlOrMeta+End');
+	await row.getByText('end of file').waitFor();
+	assert.ok(await row.locator('.cm-line').count() < 500);
+	await row.getByRole('button', { name: 'Cancel', exact: true }).click();
 });

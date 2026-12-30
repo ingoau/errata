@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { goto, refreshAll } from '$app/navigation';
-	import { api, declare, messageOf, uploadAll } from '#lib/api.ts';
+	import { api, declare, type PendingFile, messageOf, uploadAll } from '#lib/api.ts';
 	import { kindLabel, kinds, type Kind, type Project } from '#lib/objects.ts';
 	import { sendOnEnter } from '#lib/shortcuts.ts';
 	import FileInput from './FileInput.svelte';
@@ -18,7 +18,7 @@
 	let projectId = $derived(project ?? projects[0]?.id);
 	let kind = $state<Kind>('bug');
 	let body = $state('');
-	let files = $state<File[]>([]);
+	let files = $state<PendingFile[]>([]);
 	let busy = $state(false);
 	let problem = $state('');
 

@@ -1,27 +1,32 @@
 <script lang="ts">
 	import { Paperclip, X } from '@lucide/svelte';
 	import { on } from 'svelte/events';
-	import { formatSize } from '#lib/api.ts';
+	import { formatSize, type PendingFile } from '#lib/api.ts';
 
-	let { files = $bindable() }: { files: File[] } = $props();
+	let { files = $bindable() }: { files: PendingFile[] } = $props();
+
+	function add(list: Iterable<File>) {
+		for (const file of list) files.push({ file, shared: false });
+	}
 
 	/** Whatever is pasted into the form around this gets attached too, such as a screenshot. */
 	const paste = (label: HTMLElement) =>
 		on(label.closest('form')!, 'paste', ({ clipboardData }) => {
-			files.push(...(clipboardData?.files ?? []));
+			add(clipboardData?.files ?? []);
 		});
 </script>
 
 {#if files.length}
 	<ul>
-		{#each files as file, index (file)}
+		{#each files as item, index (item)}
 			<li>
-				<span>{file.name}</span>
-				<span class="muted small">{formatSize(file.size)}</span>
+				<span>{item.file.name}</span>
+				<span class="muted small">{formatSize(item.file.size)}</span>
+				<label><input type="checkbox" bind:checked={item.shared} aria-label="Share {item.file.name} with project" /> Share with project</label>
 				<button
 					type="button"
 					class="button quiet icon"
-					aria-label="Remove {file.name}"
+					aria-label="Remove {item.file.name}"
 					onclick={() => files.splice(index, 1)}
 				>
 					<X size={16} />
@@ -37,7 +42,7 @@
 		type="file"
 		multiple
 		onchange={({ currentTarget }) => {
-			files.push(...(currentTarget.files ?? []));
+			add(currentTarget.files ?? []);
 			currentTarget.value = '';
 		}}
 	/>
