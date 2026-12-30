@@ -1,14 +1,12 @@
 import Dialog from './Dialog.svelte';
-import type { AppInfo, NotePayload } from './types.ts';
+import type { AppInfo } from './types.ts';
 
 /** Everything collected before the form opened. */
 export interface Capture {
 	app: AppInfo;
-	logs: NotePayload['logs'];
 	createdAt: number;
-	data: unknown;
 	screen: string;
-	screenshot: Blob | null;
+	attachments: File[];
 }
 
 const TAG = 'errata-dialog';

@@ -67,7 +67,7 @@
 			</ul>
 		{:else}
 			<p>
-				Add each phone or browser you test on. You’ll get a connection code to scan or paste in the
+				Add each phone or browser you test on. You’ll get a connection code to paste in the
 				app.
 			</p>
 		{/if}
@@ -90,7 +90,7 @@
 >
 	{#if added}
 		<div class="stack">
-			<p>On a phone, scan this QR code from Errata inside the app.</p>
+			<p>Scan with your phone’s camera to copy the connection code.</p>
 			<!-- eslint-disable-next-line svelte/no-at-html-tags (an SVG our own server drew) -->
 			<div class="qr" role="img" aria-label="Connection QR code">{@html added.qr}</div>
 			<p>In a browser, or if you can’t scan, paste this connection code.</p>

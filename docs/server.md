@@ -86,3 +86,13 @@ The REST API is at `/api/v1`. Create an API token on the Settings page, scoped t
 ```sh
 curl -H "Authorization: Bearer eu_..." "https://errata.example.com/api/v1/notes?status=open"
 ```
+
+## Attachments
+
+This version expects a fresh data directory. It does not migrate databases from the previous schema. Reconnect both SDKs after upgrading.
+
+Declare files in the `attachments` array when posting a note or comment. Each entry has a client-generated UUID `id`, `name`, byte `size`, optional MIME `type` and optional boolean `shared` (default `false`). Upload the raw bytes with `PUT /api/v1/attachments/{id}`. Repeating a completed PUT leaves the contents untouched.
+
+The uploader can `PATCH` the same URL with `application/json` and `{"shared":true}` or `{"shared":false}`. To replace an uploaded text file, send the new UTF-8 bytes with `PATCH` and `Content-Type: text/plain`. No revision history is kept. Errata checks the uploaded bytes for valid UTF-8 and binary control characters and reports `isText` in the note response.
+
+Visibility applies to file metadata, counts and downloads, including files on comments. Device tokens only submit. User tokens respect their project and write scopes. MCP clients use `get_attachment` for authenticated, paged reads, `replace_attachment_text` for edits and `set_attachment_sharing` for sharing. Only the uploader or an agent acting as that uploader can edit or change sharing.

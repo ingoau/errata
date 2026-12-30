@@ -83,8 +83,10 @@
 
 			const report = () =>
 				errata.open({
-					data: { secondsLeft: left, running: timer !== undefined },
-					logs: [{ time: Date.now(), level: 'info', message: 'Brew log: sencha, 3 minutes' }]
+					attachments: [new File(
+						[JSON.stringify({ secondsLeft: left, running: timer !== undefined }, null, 2)],
+						'tea.json', { type: 'application/json' }
+					)]
 				});
 			document.querySelector('#report').onclick = report;
 			addEventListener('keydown', (event) => {

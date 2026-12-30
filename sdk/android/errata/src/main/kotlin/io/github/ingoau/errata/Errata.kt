@@ -9,16 +9,8 @@ import android.os.Handler
 import android.os.Looper
 import android.util.Log
 import android.widget.Toast
-import org.json.JSONObject
+import java.io.File
 import java.util.concurrent.Executors
-
-/** A line from your app's own logger. [level] is debug, info, warn or error. */
-class LogEntry(
-    /** Unix time in milliseconds, such as System.currentTimeMillis(). */
-    @JvmField val time: Long,
-    @JvmField val level: String,
-    @JvmField val message: String,
-)
 
 /** Lets you write developer notes inside your own app and send them to your Errata server. */
 object Errata {
@@ -70,45 +62,39 @@ object Errata {
     fun disconnect(context: Context) = Settings.of(context).connect(null, null)
 
     /**
-     * Takes a screenshot and opens the note form. Does nothing while Errata is switched off, so it
-     * is fine to leave your trigger in place all the time. Call it on the main thread.
-     *
-     * @param data Anything that helps explain the app's current state.
-     * @param logs Lines from your app's own logger. Logcat is included without this.
+     * Opens the form if enabled. Call on the main thread.
+     * @param attachments Files to copy on the disk thread and offer in the form.
      * @param screen The current screen. Apps with a single activity will want to pass their route.
      */
     @JvmStatic
     @JvmOverloads
     fun open(
         activity: Activity,
-        data: JSONObject? = null,
-        logs: List<LogEntry> = emptyList(),
+        attachments: List<File> = emptyList(),
         screen: String = activity.javaClass.simpleName,
     ) {
         if (opening || !isEnabled(activity)) return
         opening = true
         val context = activity.applicationContext
         val createdAt = System.currentTimeMillis()
-        // Copied now, so that the app can carry on changing its own.
-        val dataNow = data?.toString()
-        val logsNow = logs.toList()
-        takeScreenshot(activity) { screenshot ->
-            disk.execute {
-                val problem = runCatching {
-                    val capture = capture(context, createdAt, screen, dataNow, logsNow)
-                    Draft(context).begin(capture, screenshot)
-                }.exceptionOrNull()
-                main.post {
-                    opening = false
-                    if (problem == null) {
-                        val form = Intent(context, NoteActivity::class.java)
-                        context.startActivity(form.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                    } else {
-                        Log.e("Errata", "Could not open the form", problem)
-                        val reason = problem.message?.let { ": $it" }.orEmpty()
-                        Toast.makeText(context, "Could not open Errata$reason", Toast.LENGTH_LONG)
-                            .show()
-                    }
+        val offered = attachments.toList()
+        disk.execute {
+            val problem = runCatching {
+                val draft = Draft(context)
+                draft.begin(capture(context, createdAt, screen))
+                val limit = Settings.of(context).target?.maxAttachmentBytes ?: Long.MAX_VALUE
+                for (file in offered) draft.offer(file, limit)
+            }.exceptionOrNull()
+            main.post {
+                opening = false
+                if (problem == null) {
+                    val form = Intent(context, NoteActivity::class.java)
+                    context.startActivity(form.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                } else {
+                    Log.e("Errata", "Could not open the form", problem)
+                    val reason = problem.message?.let { ": $it" }.orEmpty()
+                    Toast.makeText(context, "Could not open Errata$reason", Toast.LENGTH_LONG)
+                        .show()
                 }
             }
         }

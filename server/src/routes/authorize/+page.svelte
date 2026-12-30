@@ -23,7 +23,8 @@
 <Card title="Connect {data.client}?">
 	<p>{data.client} wants to access Errata as {data.me}. It will be able to:</p>
 	<ul>
-		<li>read notes, logs and attachments across all projects</li>
+		<li>read notes and your visible attachments across all projects</li>
+		<li>edit and share your attachments</li>
 		<li>change note status</li>
 		<li>add comments as “{data.byline}”</li>
 	</ul>

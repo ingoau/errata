@@ -37,9 +37,7 @@ const migrations = [
 		via text,
 		created_at integer not null,
 		received_at integer not null,
-		context text not null,
-		data text,
-		logs text not null
+		context text not null
 	);
 	create index note_project on note (project_id, status);
 	create table comment (
@@ -65,7 +63,9 @@ const migrations = [
 		id text primary key,
 		note_id integer not null references note on delete cascade,
 		comment_id text references comment on delete cascade,
-		kind text not null,
+		storage_key text not null unique,
+		shared integer not null default 0,
+		is_text integer not null default 0,
 		name text not null,
 		type text not null,
 		size integer not null,

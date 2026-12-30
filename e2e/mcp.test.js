@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { after, before, test } from 'node:test';
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
-import { api, claim, launch, screenshot, startErrata } from './helpers.js';
+import { api, claim, joinWith, newPerson, launch, screenshot, startErrata } from './helpers.js';
 
 let errata, browser, page, note;
 
@@ -14,20 +14,17 @@ before(async () => {
 		'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
 	const attachment = {
 		id: randomUUID(),
-		kind: 'screenshot',
 		name: 'screenshot.png',
 		type: 'image/png',
 		size: Buffer.from(png, 'base64').length
 	};
-	const text = { id: randomUUID(), name: 'steps.txt', type: 'text/plain', size: 5 };
+	const text = { id: randomUUID(), name: 'steps.txt', type: 'application/octet-stream', size: 5 };
 	note = (
 		await api(page, 'POST', 'notes', {
 			id: randomUUID(),
 			projectId: project.id,
 			body: 'Timer jumps\nWhen switching tabs',
 			context: { appVersion: '1.4.2', commit: '3f9c2ab', screen: '/timer' },
-			data: { secondsLeft: 12 },
-			logs: [{ time: Date.now(), level: 'error', message: 'Drift of 4 s', source: 'sdk' }],
 			attachments: [attachment, text]
 		})
 	).body.id;
@@ -121,9 +118,10 @@ test('reading notes', async () => {
 			'add_comment',
 			'get_attachment',
 			'get_note',
-			'get_note_logs',
 			'list_notes',
 			'list_projects',
+			'replace_attachment_text',
+			'set_attachment_sharing',
 			'set_note_status'
 		]
 	);
@@ -133,22 +131,58 @@ test('reading notes', async () => {
 	assert.match(textOf(list), new RegExp(`#${note} \\[bug, open\\] Tea timer: Timer jumps`));
 
 	const read = await client.callTool({ name: 'get_note', arguments: { note_id: note } });
-	for (const text of ['When switching tabs', '1.4.2', '3f9c2ab', 'secondsLeft', 'Drift of 4 s']) {
+	for (const text of ['When switching tabs', '1.4.2', '3f9c2ab', 'screenshot.png', 'private']) {
 		assert.ok(textOf(read).includes(text), text);
 	}
-	assert.ok(read.content.some((part) => part.type === 'image' && part.mimeType === 'image/png'));
+	const image = await client.callTool({
+		name: 'get_attachment',
+		arguments: { attachment_id: textOf(read).match(/screenshot\.png.*attachment_id: (\S+)/)[1] }
+	});
+	assert.ok(image.content.some((part) => part.type === 'image' && part.mimeType === 'image/png'));
 
 	const id = textOf(read).match(/steps\.txt.*attachment_id: (\S+)/)[1];
 	const file = await client.callTool({ name: 'get_attachment', arguments: { attachment_id: id } });
 	assert.match(textOf(file), /hello/);
-	const link = textOf(file).match(/Download: (\S+)/)[1];
-	assert.equal(await (await fetch(link)).text(), 'hello', 'the link works without signing in');
-	const tampered = link.replace(/(?<=signature=)./, (first) => (first === '_' ? '-' : '_'));
-	assert.equal((await fetch(tampered)).status, 401);
+	assert.doesNotMatch(textOf(file), /signature=|Download:/);
+	assert.equal((await fetch(`${errata.url}/api/v1/attachments/${id}`)).status, 401);
+	await client.callTool({
+		name: 'replace_attachment_text', arguments: { attachment_id: id, contents: 'updated' }
+	});
+	const edited = await client.callTool({ name: 'get_attachment', arguments: { attachment_id: id } });
+	assert.match(textOf(edited), /updated/);
 
 	const missing = await client.callTool({ name: 'get_note', arguments: { note_id: 999 } });
 	assert.ok(missing.isError);
 	assert.match(textOf(missing), /Note #999 not found/);
+});
+
+test('an agent sees exactly the files shared with its user', async () => {
+	await page.goto(errata.url);
+	const invite = (await api(page, 'POST', 'invites')).body.url;
+	const person = await newPerson(browser);
+	await joinWith(person, invite, 'Another user');
+	const id = randomUUID();
+	await api(person.page, 'POST', `notes/${note}/comments`, {
+		id: randomUUID(), body: 'See file', attachments: [{ id, name: 'other.bin', size: 6 }]
+	});
+	await person.page.evaluate((id) =>
+		fetch(`/api/v1/attachments/${id}`, { method: 'PUT', body: 'secret' }), id);
+	const read = () => client.callTool({ name: 'get_note', arguments: { note_id: note } });
+	const get = () => client.callTool({ name: 'get_attachment', arguments: { attachment_id: id } });
+	assert.doesNotMatch(textOf(await read()), /other\.bin/);
+	assert.ok((await get()).isError);
+	await api(person.page, 'PATCH', `attachments/${id}`, { shared: true });
+	assert.match(textOf(await read()), /other\.bin/);
+	assert.match(textOf(await get()), /secret/);
+	assert.ok((await client.callTool({
+		name: 'replace_attachment_text', arguments: { attachment_id: id, contents: 'changed' }
+	})).isError);
+	assert.ok((await client.callTool({
+		name: 'set_attachment_sharing', arguments: { attachment_id: id, shared: false }
+	})).isError);
+	await api(person.page, 'PATCH', `attachments/${id}`, { shared: false });
+	assert.ok((await get()).isError);
+	await person.context.close();
 });
 
 test('changing notes is credited to the agent', async () => {

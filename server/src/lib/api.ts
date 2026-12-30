@@ -17,18 +17,23 @@ export async function api<T = void>(method: string, path: string, body?: unknown
 
 export const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
-export const declare = (files: File[]) =>
-	files.map((file) => ({
+export interface PendingFile {
+	file: File;
+	shared: boolean;
+}
+
+export const declare = (files: PendingFile[]) =>
+	files.map(({ file, shared }) => ({
 		id: crypto.randomUUID(),
-		kind: 'file' as const,
+		shared,
 		name: file.name,
 		type: file.type || 'application/octet-stream',
 		size: file.size
 	}));
 
 /** Uploads files that were declared with a note or comment. */
-export async function uploadAll(files: File[], declared: Pick<Attachment, 'id'>[]) {
-	for (const [index, file] of files.entries()) {
+export async function uploadAll(files: PendingFile[], declared: Pick<Attachment, 'id'>[]) {
+	for (const [index, { file }] of files.entries()) {
 		const response = await fetch(`/api/v1/attachments/${declared[index].id}`, {
 			method: 'PUT',
 			headers: { accept: 'application/json', 'content-type': 'application/octet-stream' },

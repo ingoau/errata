@@ -6,7 +6,7 @@ import org.json.JSONObject
 import java.io.File
 
 /** Where Errata keeps everything. Not part of backups, since a code belongs to one device. */
-internal fun errataDir(context: Context) = File(context.noBackupFilesDir, "errata")
+internal fun errataDir(context: Context) = File(context.noBackupFilesDir, "errata-v2")
 
 internal data class Connection(val server: String, val token: String) {
     val host: String get() = Uri.parse(server).authority ?: server
@@ -25,10 +25,26 @@ internal data class Connection(val server: String, val token: String) {
 }
 
 /** What the server said about the connection. */
-internal class Target(val project: String, val device: String, val maxAttachmentBytes: Long)
+internal data class Destination(val server: String, val projectId: String, val userId: String) {
+    fun json(): JSONObject = JSONObject().put("server", server)
+        .put("projectId", projectId).put("userId", userId)
+
+    companion object {
+        fun read(value: JSONObject) = Destination(
+            value.getString("server"), value.getString("projectId"), value.getString("userId")
+        )
+    }
+}
+
+internal class Target(
+    val project: String,
+    val device: String,
+    val maxAttachmentBytes: Long,
+    val destination: Destination,
+)
 
 internal class Settings private constructor(private val file: File) {
-    private var json = runCatching { JSONObject(file.readText()) }.getOrElse { JSONObject() }
+    @Volatile private var json = runCatching { JSONObject(file.readText()) }.getOrElse { JSONObject() }
 
     var enabled: Boolean
         get() = json.optBoolean("enabled")
@@ -41,7 +57,7 @@ internal class Settings private constructor(private val file: File) {
 
     val target: Target?
         get() = json.optJSONObject("target")?.let {
-            Target(it.getString("project"), it.getString("device"), it.getLong("maxAttachmentBytes"))
+            Target(it.getString("project"), it.getString("device"), it.getLong("maxAttachmentBytes"), Destination.read(it))
         }
 
     fun connect(connection: Connection?, target: Target?) = save {
@@ -49,7 +65,7 @@ internal class Settings private constructor(private val file: File) {
             JSONObject().put("server", it.server).put("token", it.token)
         })
         put("target", target?.let {
-            JSONObject().put("project", it.project).put("device", it.device)
+            it.destination.json().put("project", it.project).put("device", it.device)
                 .put("maxAttachmentBytes", it.maxAttachmentBytes)
         })
     }

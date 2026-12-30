@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { onMount, tick } from 'svelte';
 	import { deviceInfo, type Capture } from './dialog.ts';
-	import { discard, flush, lookUp, SendError, uuid } from './send.ts';
+	import { discard, flush, lookUp, sameDestination, SendError, uuid } from './send.ts';
 	import * as store from './store.ts';
 	import type { QueuedFile, QueuedNote } from './types.ts';
 
@@ -29,27 +29,23 @@
 	/** Sending failed because the connection code no longer works, so retrying will not help. */
 	let disconnected = $state(false);
 	let busy = $state(false);
-	/** This note's place in the queue, once it is there. Connecting again then sends it. */
+	/** This note’s place in the queue, so we can tell whether a retry sent it. */
 	let saved = $state('');
 
 	let code = $state('');
 
 	let kind = $state('bug');
 	let body = $state(store.readDraft());
-	let withScreenshot = $state(true);
-	let withLogs = $state(true);
-	let files = $state.raw<File[]>([]);
+	let files = $state<QueuedFile[]>([]);
 	let dragging = $state(false);
 	let closing = $state(false);
 
-	// svelte-ignore state_referenced_locally (the capture never changes while the form is open)
-	const screenshotUrl = capture.screenshot && URL.createObjectURL(capture.screenshot);
-
 	onMount(() => {
 		dialog.showModal();
+		addFiles(capture.attachments);
 		void loadPending();
 		if (view === 'write') void checkConnection();
-		return () => screenshotUrl && URL.revokeObjectURL(screenshotUrl);
+
 	});
 
 	/** Closes the form once it has shrunk away, or at once for people who prefer less motion. */
@@ -72,8 +68,11 @@
 		const connection = store.readConnection();
 		if (!connection) return;
 		try {
-			target = await lookUp(connection);
-			store.saveConnection(connection, target);
+			const checked = await lookUp(connection);
+			if (target && sameDestination(target, checked) && store.readConnection()?.token === connection.token) {
+				target = checked;
+				store.saveConnection(connection, checked);
+			}
 		} catch (error) {
 			if (error instanceof SendError && error.disconnected) {
 				problem = 'This browser was disconnected from Errata. You can still write your note, then connect again.';
@@ -98,7 +97,7 @@
 		`Saved in this browser. ${
 			disconnected
 				? `Connect again to send ${notes === 1 ? 'it' : 'them'}.`
-				: 'Errata retries automatically when connected.'
+				: 'Errata retries when connected to the original server, project and account.'
 		}`;
 
 	function failed(error: unknown) {
@@ -140,7 +139,7 @@
 			target = await lookUp(connection);
 			store.saveConnection(connection, target);
 			code = '';
-			if (saved) void deliver();
+			if (saved) await deliver();
 			else {
 				view = 'write';
 				if (pending.length) flush().catch(() => {}).then(loadPending);
@@ -159,25 +158,28 @@
 		problem = tooBig.length
 			? `${tooBig.map((file) => file.name).join(', ')} ${tooBig.length === 1 ? 'exceeds' : 'exceed'} the ${Math.round(limit / 1048576)} MB limit.`
 			: '';
-		files = [...files, ...added.filter((file) => file.size <= limit)];
+		for (const blob of added) {
+			if (blob.size <= limit) files.push({ blob, name: blob.name, shared: false });
+		}
 	}
 
 	async function submit(event: SubmitEvent) {
 		event.preventDefault();
 		problem = '';
-		const { app, logs, createdAt, data, screen, screenshot } = capture;
-		const chosen: QueuedFile[] = files.map((blob) => ({ kind: 'file', name: blob.name, blob }));
-		if (screenshot && withScreenshot) {
-			const extension = screenshot.type.split('/')[1] ?? 'png';
-			chosen.unshift({ kind: 'screenshot', name: `screenshot.${extension}`, blob: screenshot });
+		if (!target) return;
+		if (files.some((file) => file.blob.size > target!.maxAttachmentBytes)) {
+			problem = 'Remove files over the project size limit before sending.';
+			return;
 		}
+		const { app, createdAt, screen } = capture;
 		const id = uuid();
 		busy = true;
 		try {
 			// Saved first and sent second, so that nothing is lost if sending goes wrong.
 			await store.putNote({
 				id,
-				files: chosen,
+				target: { server: target.server, projectId: target.projectId, userId: target.userId },
+				files: $state.snapshot(files),
 				note: {
 					kind,
 					body,
@@ -187,9 +189,7 @@
 						commit: app.commit,
 						screen,
 						device: deviceInfo()
-					},
-					data,
-					logs: withLogs ? logs : []
+					}
 				}
 			});
 		} catch (error) {
@@ -215,6 +215,12 @@
 				view = 'saved';
 				return;
 			}
+		}
+		if (await store.hasNote(saved)) {
+			problem = 'Connect to the original server, project and account to send this note.';
+			disconnected = true;
+			view = 'saved';
+			return;
 		}
 		view = 'sent';
 		setTimeout(close, 1200);
@@ -274,7 +280,7 @@
 			</label>
 			{#if pending.length}
 				<p class="quiet">
-					{pending.length === 1 ? '1 pending note' : `${pending.length} pending notes`} will be sent once you connect.
+					{pending.length === 1 ? '1 pending note' : `${pending.length} pending notes`} can only be sent to the original server, project and account.
 				</p>
 			{/if}
 			{#if problem}<p class="problem" role="alert">{problem}</p>{/if}
@@ -312,25 +318,15 @@
 				}}
 			></textarea>
 
-			{#if screenshotUrl}
-				<label class="check shot">
-					<input type="checkbox" bind:checked={withScreenshot} />
-					<span>Include screenshot</span>
-					<img src={screenshotUrl} alt="Screenshot of the page" class={{ off: !withScreenshot }} />
-				</label>
-			{/if}
-			{#if capture.logs.length}
-				<label class="check">
-					<input type="checkbox" bind:checked={withLogs} />
-					<span>Include {capture.logs.length} log {capture.logs.length === 1 ? 'line' : 'lines'}</span>
-				</label>
-			{/if}
-
 			{#if files.length}
 				<ul>
 					{#each files as file (file)}
 						<li>
 							<span>{file.name}</span>
+							<label class="check">
+								<input type="checkbox" bind:checked={file.shared} aria-label="Share {file.name} with project" />
+								Share with project
+							</label>
 							<button type="button" class="link" onclick={() => (files = files.filter((other) => other !== file))}>
 								Remove<i> {file.name}</i>
 							</button>
@@ -473,8 +469,7 @@
 
 		button,
 		.button,
-		.kinds span,
-		.shot img {
+		.kinds span {
 			transition:
 				background-color 0.12s,
 				color 0.12s,
@@ -740,18 +735,6 @@
 		height: 1.125rem;
 		margin: 0;
 		accent-color: var(--accent);
-	}
-
-	.shot img {
-		grid-column: 1 / -1;
-		max-width: 100%;
-		max-height: 11rem;
-		border: 1px solid var(--line);
-		border-radius: 6px;
-	}
-
-	.shot .off {
-		opacity: 0.25;
 	}
 
 	ul {

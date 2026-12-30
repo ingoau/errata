@@ -47,7 +47,7 @@ export function createProject(actor: Actor, name: string): Project {
 export async function deleteProject(actor: Actor, id: string) {
 	getProject(actor, id);
 	const files = all<{ id: string }>(
-		`select a.id from attachment a join note n on n.id = a.note_id where n.project_id = ?`,
+		`select a.storage_key id from attachment a join note n on n.id = a.note_id where n.project_id = ?`,
 		id
 	);
 	run('delete from project where id = ?', id);

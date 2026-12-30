@@ -12,9 +12,6 @@ export const kinds = ['bug', 'idea', 'other'] as const;
 export type Kind = (typeof kinds)[number];
 export const kindLabel: Record<Kind, string> = { bug: 'Bug', idea: 'Idea', other: 'Other' };
 
-export const levels = ['debug', 'info', 'warn', 'error'] as const;
-export type Level = (typeof levels)[number];
-
 export interface Project {
 	id: string;
 	name: string;
@@ -37,7 +34,8 @@ export interface Device {
 export interface Attachment {
 	id: string;
 	commentId: string | null;
-	kind: 'screenshot' | 'file';
+	shared: boolean;
+	isText: boolean;
 	name: string;
 	type: string;
 	size: number;
@@ -60,8 +58,6 @@ export interface NoteSummary {
 	createdAt: number;
 	comments: number;
 	attachments: number;
-	/** URL of the screenshot, for the thumbnail. */
-	screenshot: string | null;
 }
 
 export interface NoteContext {
@@ -70,15 +66,6 @@ export interface NoteContext {
 	/** Current screen name or URL. */
 	screen?: string;
 	device?: Record<string, string>;
-}
-
-export interface LogLine {
-	/** Unix milliseconds. */
-	time: number;
-	level: Level;
-	message: string;
-	/** "sdk" for lines the SDK captured, "app" for lines the app passed in. */
-	source: 'sdk' | 'app';
 }
 
 export interface Comment {
@@ -97,12 +84,10 @@ export interface StatusChange {
 	createdAt: number;
 }
 
-export interface Note extends Omit<NoteSummary, 'comments' | 'attachments' | 'screenshot'> {
+export interface Note extends Omit<NoteSummary, 'comments' | 'attachments'> {
 	body: string;
 	receivedAt: number;
 	context: NoteContext;
-	data: unknown;
-	logs: LogLine[];
 	attachments: Attachment[];
 	comments: Comment[];
 	statusChanges: StatusChange[];

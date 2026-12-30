@@ -24,7 +24,6 @@
 	"devDependencies": {
 		"@sveltejs/vite-plugin-svelte": "^7.4.0",
 		"@types/node": "^24.19.5",
-		"modern-screenshot": "^4.7.0",
 		"svelte": "^5.63.0",
 		"typescript": "^6.0.3",
 		"vite": "^8.4.6"

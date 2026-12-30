@@ -1,16 +1,16 @@
 package io.github.ingoau.errata
 
 import android.content.Context
-import android.graphics.Bitmap
 import android.net.Uri
-import android.os.Build
 import android.provider.OpenableColumns
+import android.webkit.MimeTypeMap
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
+import java.io.InputStream
 import java.util.UUID
 
-internal class DraftFile(val id: String, val name: String, val type: String, val size: Long)
+internal class DraftFile(val id: String, val name: String, val type: String, val size: Long, val shared: Boolean)
 
 /**
  * The note being written. It lives on disk from the start, so that it survives the system closing
@@ -20,27 +20,18 @@ internal class Draft(private val context: Context) {
     private val dir = File(errataDir(context), "draft")
     private val captureFile = File(dir, "capture.json")
     private val textFile = File(dir, "text.json")
-    private val screenshotFile = File(dir, SCREENSHOT)
 
-    /** Starts a note, or gives the one that was left unfinished a fresh screenshot and logs. */
-    fun begin(capture: JSONObject, screenshot: Bitmap?) {
+    fun begin(capture: JSONObject) {
         dir.mkdirs()
-        screenshotFile.delete()
-        if (screenshot != null) {
-            @Suppress("DEPRECATION")
-            val format =
-                if (Build.VERSION.SDK_INT >= 30) Bitmap.CompressFormat.WEBP_LOSSY
-                else Bitmap.CompressFormat.WEBP
-            screenshotFile.outputStream().use { screenshot.compress(format, 90, it) }
+        // Reopening refreshes app-provided files while retaining manually attached files.
+        for (entry in text.optJSONArray("files").objects()) {
+            if (entry.optBoolean("offered")) removeFile(entry.getString("id"))
         }
         captureFile.writeSafely(capture.toString())
     }
 
     val capture: JSONObject?
         get() = runCatching { JSONObject(captureFile.readText()) }.getOrNull()
-
-    val screenshot: File?
-        get() = screenshotFile.takeIf { it.exists() }
 
     private val text: JSONObject
         get() = runCatching { JSONObject(textFile.readText()) }.getOrElse { JSONObject() }
@@ -51,7 +42,7 @@ internal class Draft(private val context: Context) {
     val files: List<DraftFile>
         get() = text.optJSONArray("files").objects().map {
             val id = it.getString("id")
-            DraftFile(id, it.getString("name"), it.getString("type"), File(dir, id).length())
+            DraftFile(id, it.getString("name"), it.getString("type"), File(dir, id).length(), it.optBoolean("shared"))
         }
 
     fun write(kind: String, body: String) =
@@ -65,10 +56,19 @@ internal class Draft(private val context: Context) {
             ?.use { if (it.moveToFirst()) it.getString(0) else null }
             ?: uri.lastPathSegment
             ?: "file"
+        copyFile(name, type, limit, false) { resolver.openInputStream(uri)!! }
+    }
+
+    fun offer(file: File, limit: Long) {
+        val type = MimeTypeMap.getSingleton().getMimeTypeFromExtension(file.extension.lowercase())
+        copyFile(file.name, type ?: "application/octet-stream", limit, true) { file.inputStream() }
+    }
+
+    private fun copyFile(name: String, type: String, limit: Long, offered: Boolean, open: () -> InputStream) {
         val id = UUID.randomUUID().toString()
         val copy = File(dir, id)
         try {
-            resolver.openInputStream(uri)!!.use { input ->
+            open().use { input ->
                 copy.outputStream().use { input.copyTo(it, 1 shl 16) }
             }
             check(copy.length() <= limit) { "$name exceeds the ${limit shr 20} MB limit." }
@@ -77,7 +77,14 @@ internal class Draft(private val context: Context) {
             throw problem
         }
         val entry = JSONObject().put("id", id).put("name", name).put("type", type)
+        entry.put("offered", offered)
         saveFiles(text.optJSONArray("files").objects() + entry)
+    }
+
+    fun share(id: String, shared: Boolean) {
+        val files = text.optJSONArray("files").objects()
+        files.find { it.getString("id") == id }?.put("shared", shared)
+        saveFiles(files)
     }
 
     fun removeFile(id: String) {
@@ -88,28 +95,20 @@ internal class Draft(private val context: Context) {
     private fun saveFiles(files: List<JSONObject>) =
         textFile.writeSafely(text.put("files", JSONArray(files)).toString())
 
-    /** The form was closed. What was written stays for next time, the screenshot and logs do not. */
     fun leave() {
         captureFile.delete()
-        screenshotFile.delete()
         if (body.isBlank() && files.isEmpty()) dir.deleteRecursively()
     }
 
     /** Hands the note to the outbox and returns its place there. Renaming does it in one step. */
-    fun submit(withScreenshot: Boolean, withLogs: Boolean): String {
+    fun submit(target: Target): String {
         val note = checkNotNull(capture).put("kind", kind).put("body", body)
-        if (!withLogs) note.put("logs", JSONArray())
         val attachments = files.map {
-            Outbox.attachment(it.id, "file", it.name, it.type)
-        }.toMutableList()
-        if (withScreenshot && screenshot != null) {
-            attachments.add(0, Outbox.attachment(SCREENSHOT, "screenshot", SCREENSHOT, "image/webp"))
+            check(it.size <= target.maxAttachmentBytes) { "${it.name} exceeds the attachment size limit" }
+            JSONObject().put("path", it.id).put("name", it.name).put("type", it.type)
+                .put("shared", it.shared)
         }
-        return Outbox.add(context, dir, note, attachments)
-    }
-
-    private companion object {
-        const val SCREENSHOT = "screenshot.webp"
+        return Outbox.add(context, dir, note, attachments, target.destination)
     }
 }
 

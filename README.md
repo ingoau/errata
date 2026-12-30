@@ -6,7 +6,7 @@
 >
 > A list of mistakes found in a book after it was printed, with their corrections.
 
-A self-hosted inbox for developer notes about your apps. Open Errata inside an app, jot down a bug or idea, and send it to your server with a screenshot, logs, version and device info. Work through the list yourself or with an MCP agent.
+A self-hosted inbox for developer notes about your apps. Open Errata inside an app, jot down a bug or idea, and send it to your server with files, app version, commit, device and screen details. Work through the list yourself or with an MCP agent.
 
 ## Run the server
 
@@ -27,7 +27,13 @@ Create a project in the dashboard, then give this prompt to a coding agent:
 
 > Add Errata to this app. Clone https://github.com/ingoau/errata to a temporary folder and follow `docs/web.md`. Put the switch in our developer settings, and create them if there are none.
 
-Or follow [docs/web.md](docs/web.md) or [docs/android.md](docs/android.md) yourself. Then click **Add device** in the project and scan or paste the connection code in the app.
+Or follow [docs/web.md](docs/web.md) or [docs/android.md](docs/android.md) yourself. Then click **Add device** in the project and paste the connection code in the app.
+
+## Attach files
+
+Pick files in the form or offer them from app code. Each file starts private to the person who submits it. **Share with project** lets everyone who can read the note see that file. You can change sharing later. MCP agents have the same access as the person who authorised them.
+
+Open a text attachment in the dashboard to search it, wrap lines or choose syntax highlighting. The uploader can edit it in place. Saving replaces the contents permanently.
 
 ## Connect an agent
 

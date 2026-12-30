@@ -25,8 +25,6 @@ android {
 }
 
 dependencies {
-    // Scans QR codes in Google Play services' own screen, so apps need no camera permission.
-    implementation("com.google.android.gms:play-services-code-scanner:16.1.0")
     testImplementation("junit:junit:4.13.2")
 }
 

@@ -53,6 +53,11 @@ export const handle: Handle = async ({ event, resolve }) => {
 		response = await resolve(event);
 	}
 
+	// Note payloads and counts depend on the viewer and on current file sharing.
+	if (pathname.startsWith('/api/v1/notes') || pathname.startsWith('/notes')) {
+		response.headers.set('cache-control', 'private, no-store');
+	}
+
 	if (allowCors) {
 		response = new Response(response.body, response);
 		for (const [name, value] of Object.entries(cors)) response.headers.set(name, value);

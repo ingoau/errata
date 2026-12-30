@@ -78,9 +78,7 @@ Switch(checked = on, onCheckedChange = { on = it; Errata.setEnabled(context, it)
 Button(onClick = {
     Errata.open(
         activity!!,
-        // All of these are optional. Pass whatever helps to understand a bug later.
-        data = JSONObject().put("userId", userId),
-        logs = listOf(LogEntry(System.currentTimeMillis(), "info", "From your own logger")),
+        attachments = listOf(reportFile), // Optional list of java.io.File objects
         screen = currentRoute, // Defaults to the activity's name
     )
 }) { Text("Write a note") }
@@ -92,14 +90,15 @@ Errata is off by default until someone turns it on, and `Errata.open()` does not
 
 1. In the Errata dashboard, open or create the project and click **Add device**.
 2. In your app, turn on Errata and open the note form.
-3. Scan the QR code or paste the connection code, then write and send a note.
+3. Paste the connection code, then write and send a note.
 
 While Errata is on, your app appears in Android's share sheet. Share a screen recording to start a new note with it attached, or add it to an open draft. On Android 12 and newer, you can also paste an image into the note.
 
 ## Good to know
 
-- Screenshots capture the app's own windows, including dialogs and bottom sheets on Android 14 and newer.
-- Logs include the app's last 1000 Logcat lines at the time you open the form, including lines from before a crash.
+- Errata copies files on a background thread when the form opens. Keep the source files available until the form appears. The sender can remove files or select **Share with project** for individual files. Each file starts private to the uploader.
+- Errata does not read Logcat or take screenshots.
+- Pending uploads only resume on the original server, project and user account. A replacement device code for that same destination works.
 - Notes are saved on the device before sending. Failed sends retry automatically when a network is available (and resume on app launch after a reboot). Pending notes appear in the form, where you can retry or delete them.
 - Use HTTPS for the server. Android blocks plain HTTP unless the app sets `android:usesCleartextTraffic="true"`.
-- The library adds `INTERNET` and `ACCESS_NETWORK_STATE` permissions and Google's code scanner (no camera permission needed). Google Play services downloads the scanner on first use, which can take a minute. Without Play services, paste the connection code instead.
+- The library adds `INTERNET` and `ACCESS_NETWORK_STATE` permissions.

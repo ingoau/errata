@@ -5,8 +5,6 @@ import android.app.Activity
 import android.content.ClipData
 import android.content.ContentResolver
 import android.content.Intent
-import android.graphics.Bitmap
-import android.graphics.BitmapFactory
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -23,19 +21,12 @@ import android.view.WindowInsets
 import android.view.inputmethod.EditorInfo
 import android.widget.EditText
 import android.widget.FrameLayout
-import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.ScrollView
 import android.widget.Space
 import android.window.OnBackInvokedCallback
 import android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT
-import com.google.android.gms.common.moduleinstall.ModuleInstall
-import com.google.android.gms.common.moduleinstall.ModuleInstallRequest
-import com.google.mlkit.common.MlKitException
-import com.google.mlkit.vision.barcode.common.Barcode
-import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions
-import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
 
 /** The note form, and the page that connects this device. Everything written is kept in [Draft]. */
 internal class NoteActivity : Activity() {
@@ -55,10 +46,6 @@ internal class NoteActivity : Activity() {
     private var kind = "bug"
     private var body = ""
     private var files = emptyList<DraftFile>()
-    private var screenshot: Bitmap? = null
-    private var logLines = 0
-    private var withScreenshot = true
-    private var withLogs = true
 
     /** How many files are being copied right now. */
     private var copying = 0
@@ -106,8 +93,6 @@ internal class NoteActivity : Activity() {
         if (state == null) {
             start(intent, fresh = true)
         } else {
-            withScreenshot = state.getBoolean("withScreenshot", true)
-            withLogs = state.getBoolean("withLogs", true)
             saved = state.getString("saved")
             val id = saved
             if (id == null) load()
@@ -118,8 +103,6 @@ internal class NoteActivity : Activity() {
 
     override fun onSaveInstanceState(state: Bundle) {
         super.onSaveInstanceState(state)
-        state.putBoolean("withScreenshot", withScreenshot)
-        state.putBoolean("withLogs", withLogs)
         state.putString("saved", saved)
     }
 
@@ -143,15 +126,13 @@ internal class NoteActivity : Activity() {
     private fun start(intent: Intent, fresh: Boolean) {
         saved = null
         problem = ""
-        withScreenshot = true
-        withLogs = true
         if (intent.action != Intent.ACTION_SEND && intent.action != Intent.ACTION_SEND_MULTIPLE) {
             return load()
         }
         val now = System.currentTimeMillis()
         val text = intent.getStringExtra(Intent.EXTRA_TEXT)
         Errata.disk.execute {
-            if (fresh) draft.begin(capture(applicationContext, now, null, null, emptyList()), null)
+            if (fresh) draft.begin(capture(applicationContext, now, null))
             if (text != null) draft.write(draft.kind, "${draft.body}\n$text".trim())
         }
         load()
@@ -169,18 +150,12 @@ internal class NoteActivity : Activity() {
     /** Reads the draft, then shows it. */
     private fun load() = Errata.disk.execute {
         val capture = draft.capture
-        val lines = capture?.getJSONArray("logs")?.length() ?: 0
-        val picture = draft.screenshot?.let {
-            BitmapFactory.decodeFile(it.path, BitmapFactory.Options().apply { inSampleSize = 2 })
-        }
         val kindNow = draft.kind
         val bodyNow = draft.body
         val filesNow = draft.files
         val pendingNow = Outbox.pending(this)
         runOnUiThread {
             if (capture == null) return@runOnUiThread finish()
-            logLines = lines
-            screenshot = picture
             kind = kindNow
             body = bodyNow
             files = filesNow
@@ -210,7 +185,7 @@ internal class NoteActivity : Activity() {
         val connection = settings.connection ?: return
         Outbox.network.execute {
             try {
-                settings.connect(connection, Outbox.lookUp(connection))
+                Outbox.lookUp(connection)
             } catch (error: SendException) {
                 if (error.disconnected) runOnUiThread {
                     if (page != Page.WRITE) return@runOnUiThread
@@ -297,22 +272,20 @@ internal class NoteActivity : Activity() {
         }
 
     private fun connectPage(): View {
-        fetchScanner()
         val message = problem("")
-        val connect = button("Connect") { connect(code) }
+        val connect = button("Connect", primary = true) { connect(code) }
         val waiting = quiet("")
         update = {
             message.showText(problem)
             waiting.showText(
-                if (pending.isEmpty()) "" else "${pendingNotes()} will be sent once you connect."
+                if (pending.isEmpty()) "" else "${pendingNotes()} can only be sent to the original server, project and account."
             )
             connect.isEnabled = !connecting
             connect.text = if (connecting) "Connecting…" else "Connect"
         }
         return page("Connect to Errata", {
-            add(text("Open this app’s project in Errata, add a device, and scan the QR code."))
-            add(button("Scan QR code", primary = true, onClick = ::scan))
-            val label = quiet("Or paste the connection code")
+            add(text("Open this app’s project in Errata, add a device, and paste the connection code."))
+            val label = quiet("Connection code")
             add(label)
             add(field("https://…/connect#ed_…").apply {
                 id = View.generateViewId()
@@ -336,35 +309,6 @@ internal class NoteActivity : Activity() {
     }
 
     private fun pendingNotes() = "${pending.size} pending ${if (pending.size == 1) "note" else "notes"}"
-
-    private val scanner by lazy {
-        val options = GmsBarcodeScannerOptions.Builder()
-            .setBarcodeFormats(Barcode.FORMAT_QR_CODE)
-            .enableAutoZoom()
-            .build()
-        GmsBarcodeScanning.getClient(this, options)
-    }
-
-    /** Google Play services downloads its scanner when an app first asks for it. */
-    private fun fetchScanner() {
-        ModuleInstall.getClient(this)
-            .installModules(ModuleInstallRequest.newBuilder().addApi(scanner).build())
-    }
-
-    private fun scan() {
-        scanner.startScan()
-            .addOnSuccessListener { connect(it.rawValue.orEmpty()) }
-            .addOnFailureListener {
-                val code = (it as? MlKitException)?.errorCode
-                problem = if (code == MlKitException.CODE_SCANNER_UNAVAILABLE) {
-                    "Google Play services is still downloading the QR scanner. Try again in a " +
-                        "minute, or paste the connection code."
-                } else {
-                    "Could not open the QR scanner. Paste the connection code instead. (${it.message})"
-                }
-                update()
-            }
-    }
 
     private fun connect(code: String) {
         if (connecting) return
@@ -409,7 +353,15 @@ internal class NoteActivity : Activity() {
             waiting.contentDescription = pendingNotes()
             message.showText(problem)
             attached.removeAllViews()
-            for (file in files) attached.add(fileRow(file))
+            for (file in files) {
+                attached.add(fileRow(file))
+                attached.add(check("Share with project", file.shared) { shared ->
+                    Errata.disk.execute {
+                        draft.share(file.id, shared)
+                        showFiles()
+                    }
+                }, wide = false).outdent(start = 7)
+            }
             if (copying > 0) {
                 attached.add(quiet("Copying ${if (copying == 1) "1 file" else "$copying files"}…"))
             }
@@ -432,25 +384,6 @@ internal class NoteActivity : Activity() {
                 if (body.isEmpty()) requestFocus()
             })
             add(message)
-            screenshot?.let { picture ->
-                val image = ImageView(context).apply {
-                    setImageBitmap(picture)
-                    adjustViewBounds = true
-                    maxHeight = dp(200)
-                    alpha = if (withScreenshot) 1f else 0.25f
-                    contentDescription = "Screenshot of the app"
-                    foreground = context.getDrawable(R.drawable.errata_frame)
-                }
-                add(check("Include screenshot", withScreenshot) {
-                    withScreenshot = it
-                    image.alpha = if (it) 1f else 0.25f
-                }, wide = false).outdent(start = 7)
-                add(image, wide = false)
-            }
-            if (logLines > 0) {
-                val label = "Include $logLines log ${if (logLines == 1) "line" else "lines"}"
-                add(check(label, withLogs) { withLogs = it }, wide = false).outdent(start = 7)
-            }
             add(attached)
         }, waiting) {
             add(row(12) {
@@ -628,10 +561,11 @@ internal class NoteActivity : Activity() {
             problem = "Write a note first."
             return update()
         }
+        val target = settings.target ?: return show(Page.CONNECT)
         problem = ""
         Errata.disk.execute {
             // Saved first and sent second, so that nothing is lost if sending goes wrong.
-            val result = runCatching { draft.submit(withScreenshot, withLogs) }
+            val result = runCatching { draft.submit(target) }
             runOnUiThread {
                 result.onSuccess {
                     saved = it
@@ -650,7 +584,7 @@ internal class NoteActivity : Activity() {
     }
 
     private fun savedHere(notes: Int) = "Saved on this device. " + when {
-        !disconnected -> "Errata retries automatically when connected."
+        !disconnected -> "Errata retries when connected to the original server, project and account."
         notes == 1 -> "Connect again to send it."
         else -> "Connect again to send them."
     }
@@ -670,6 +604,10 @@ internal class NoteActivity : Activity() {
                 if (saved != id) return@runOnUiThread
                 val error = result.exceptionOrNull()
                 if (error != null && !sent) failed(error)
+                if (error == null && !sent) {
+                    disconnected = true
+                    problem = "Connect to the original server, project and account to send this note."
+                }
                 show(if (sent) Page.SENT else Page.SAVED)
                 if (sent) frame.postDelayed({ if (saved == id) finish() }, 1200)
             }

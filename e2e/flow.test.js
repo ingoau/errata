@@ -18,7 +18,7 @@ before(async () => {
 	[errata, example, browser] = await Promise.all([
 		startErrata(),
 		startExample(),
-		launch(['--auto-accept-this-tab-capture'])
+		launch()
 	]);
 	owner = await newPerson(browser);
 });
@@ -99,7 +99,8 @@ test('a note from the example app', async () => {
 		mimeType: 'text/plain',
 		buffer: Buffer.from('1. Start\n2. Switch tab\n3. Come back')
 	});
-	await dialog.getByText('Include screenshot').waitFor();
+	assert.equal(await dialog.getByLabel('Share tea.json with project').isChecked(), false);
+	await dialog.getByLabel('Share steps.txt with project').check();
 	await screenshot(page, '05-sdk-form');
 	await dialog.getByRole('button', { name: 'Send note' }).click();
 	await dialog.getByText('Sent').waitFor();
@@ -117,14 +118,27 @@ test('the note in the dashboard, wide and narrow', async () => {
 	for (const text of ['1.4.2', '3f9c2ab', example.url, 'steps.txt', 'secondsLeft']) {
 		await page.locator('main').getByText(text).first().waitFor();
 	}
-	const logs = await page.getByRole('region', { name: 'Log lines' }).innerText();
-	const order = ['Timer started', 'guessing 80°C', 'Uncaught TypeError', 'Brew log'];
-	const positions = order.map((text) => logs.indexOf(text));
-	assert.ok(positions.every((at) => at >= 0), logs);
-	assert.deepEqual(positions, positions.toSorted((a, b) => a - b), 'merged in time order');
-
-	const image = page.getByRole('img', { name: 'Screenshot' });
-	assert.ok(await image.evaluate((img) => img.complete && img.naturalWidth > 600));
+	const steps = page.locator('li').filter({ has: page.getByRole('link', { name: 'steps.txt', exact: true }) }).last();
+	await steps.getByText('2. Switch tab').waitFor();
+	await steps.locator('.cm-lineNumbers').waitFor();
+	const json = page.locator('.cm-content[aria-label="tea.json"]');
+	await json.locator('.cm-line span').first().waitFor();
+	assert.equal(await steps.getByRole('button', { name: 'Share steps.txt with project' }).getAttribute('aria-pressed'), 'true');
+	await steps.getByRole('button', { name: 'Share steps.txt with project' }).click();
+	await steps.locator('[aria-pressed=false]').waitFor();
+	await steps.getByLabel('Word wrap').check();
+	await steps.locator('.cm-lineWrapping').waitFor();
+	await steps.getByRole('button', { name: 'Find', exact: true }).click();
+	await steps.locator('.cm-search input').first().pressSequentially('Switch');
+	await steps.locator('.cm-searchMatch').first().waitFor();
+	await page.keyboard.press('Escape');
+	await steps.getByText('Edit text').click();
+	await page.keyboard.press('ControlOrMeta+a');
+	await page.keyboard.insertText('Updated steps');
+	await steps.getByText('Save changes').click();
+	await steps.getByText('Edit text').waitFor();
+	await page.reload();
+	await page.getByText('Updated steps').waitFor();
 	await screenshot(page, '07-note-desktop');
 
 	await page.setViewportSize(PHONE);

@@ -15,7 +15,7 @@
 		<CopyText value={code} label="Connection code" />
 	{:else}
 		<p>
-			Open the app’s project in Errata, add a device, and scan or paste the connection code inside
+			Open the app’s project in Errata, add a device, and paste the connection code inside
 			the app.
 		</p>
 	{/if}

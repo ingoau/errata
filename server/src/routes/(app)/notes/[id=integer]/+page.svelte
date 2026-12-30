@@ -3,12 +3,12 @@
 	import { DropdownMenu, ToggleGroup } from 'bits-ui';
 	import { afterNavigate, goto, refreshAll } from '$app/navigation';
 	import { page } from '$app/state';
-	import { api, declare, messageOf, uploadAll } from '#lib/api.ts';
+	import { api, declare, type PendingFile, messageOf, uploadAll } from '#lib/api.ts';
 	import Attachments from '#lib/components/Attachments.svelte';
 	import Confirm from '#lib/components/Confirm.svelte';
 	import FileInput from '#lib/components/FileInput.svelte';
 	import KindMark from '#lib/components/KindMark.svelte';
-	import Logs from '#lib/components/Logs.svelte';
+
 	import StatusMark from '#lib/components/StatusMark.svelte';
 	import Time from '#lib/components/Time.svelte';
 	import {
@@ -57,7 +57,7 @@
 
 	let commentField: HTMLTextAreaElement;
 	let body = $state('');
-	let files = $state<File[]>([]);
+	let files = $state<PendingFile[]>([]);
 	let sending = $state(false);
 	let commentProblem = $state('');
 
@@ -180,20 +180,6 @@
 		</section>
 	{/if}
 
-	{#if note.data !== null}
-		<section>
-			<h2>App data</h2>
-			<pre>{JSON.stringify(note.data, null, 2)}</pre>
-		</section>
-	{/if}
-
-	{#if note.logs.length}
-		<section>
-			<h2>Logs</h2>
-			<Logs lines={note.logs} until={note.createdAt} />
-		</section>
-	{/if}
-
 	<section>
 		<h2>Comments</h2>
 		<ol class="timeline">
@@ -250,7 +236,7 @@
 <Confirm
 	bind:open={deleting}
 	title="Delete note #{note.id}?"
-	description="Its comments, logs and attachments will be permanently deleted."
+	description="Its comments and attachments will be permanently deleted."
 	action="Delete note"
 	onconfirm={() => api('DELETE', `notes/${note.id}`)}
 	ondone={async () => {
@@ -345,14 +331,6 @@
 
 	dd {
 		overflow-wrap: anywhere;
-	}
-
-	pre {
-		max-height: 24rem;
-		padding: 0.75rem 0.9rem;
-		overflow: auto;
-		border-radius: 8px;
-		background: var(--sheet);
 	}
 
 	.timeline {

@@ -12,7 +12,7 @@ import android.widget.LinearLayout
 import android.widget.Switch
 import android.widget.TextView
 import io.github.ingoau.errata.Errata
-import io.github.ingoau.errata.LogEntry
+import java.io.File
 import org.json.JSONObject
 
 class ExampleApp : Application() {
@@ -58,8 +58,9 @@ class TimerActivity : Activity() {
 
     private fun report(screen: String) = Errata.open(
         this,
-        data = JSONObject().put("secondsLeft", secondsLeft),
-        logs = listOf(LogEntry(System.currentTimeMillis(), "info", "Brew log: sencha, 3 minutes")),
+        attachments = listOf(File(cacheDir, "tea.json").apply {
+            writeText(JSONObject().put("secondsLeft", secondsLeft).toString(2))
+        }),
         screen = screen,
     )
 

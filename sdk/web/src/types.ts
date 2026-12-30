@@ -1,14 +1,3 @@
-export type Level = 'debug' | 'info' | 'warn' | 'error';
-
-/** A log line from your app's own logger. */
-export interface LogEntry {
-	/** Unix time in milliseconds, such as Date.now(). */
-	time: number;
-	/** "debug", "info", "warn" or "error". Other common names, such as "fatal", also work. */
-	level: string;
-	message: string;
-}
-
 export interface AppInfo {
 	/** Your app's version, such as "1.4.2". */
 	version?: string;
@@ -17,10 +6,8 @@ export interface AppInfo {
 }
 
 export interface OpenOptions {
-	/** Anything that helps explain the app's current state. It must survive JSON.stringify. */
-	data?: unknown;
-	/** Lines from your app's own logger. Console output is captured without this. */
-	logs?: LogEntry[];
+	/** Files to offer in the form. The sender can remove or share each one. */
+	attachments?: File[];
 	/** The current screen. Defaults to the page's URL. */
 	screen?: string;
 }
@@ -37,11 +24,9 @@ export interface NotePayload {
 		screen?: string;
 		device: Record<string, string>;
 	};
-	data?: unknown;
-	logs: { time: number; level: string; message: string; source: 'sdk' | 'app' }[];
 	attachments: {
 		id: string;
-		kind: 'screenshot' | 'file';
+		shared: boolean;
 		name: string;
 		type: string;
 		size: number;
@@ -53,12 +38,12 @@ export interface QueuedNote {
 	id: string;
 	note: Omit<NotePayload, 'id' | 'attachments'>;
 	files: QueuedFile[];
-	/** How far sending has come, and with which connection. */
-	progress?: { token: string; noteId: string; created: boolean };
+	target: Destination;
+	progress?: { noteId: string; created: boolean };
 }
 
 export interface QueuedFile {
-	kind: 'screenshot' | 'file';
+	shared: boolean;
 	name: string;
 	blob: Blob;
 	/** Its attachment id, once sending has started. */
@@ -71,7 +56,13 @@ export interface Connection {
 	token: string;
 }
 
-export interface Target {
+export interface Destination {
+	server: string;
+	projectId: string;
+	userId: string;
+}
+
+export interface Target extends Destination {
 	project: string;
 	device: string;
 	maxAttachmentBytes: number;
