@@ -1,0 +1,11 @@
+*
+!package.json
+!package-lock.json
+!sdk/web
+!server
+**/node_modules
+server/.svelte-kit
+server/build
+server/data
+server/errata.toml
+**/.env*

@@ -6,6 +6,7 @@
 	import { afterNavigate, goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { authClient } from '#lib/auth-client.ts';
+	import { feedback, writeFeedback } from '#lib/feedback.svelte.ts';
 	import { shortcuts } from '#lib/shortcuts.ts';
 	import Modal from './Modal.svelte';
 
@@ -47,11 +48,12 @@
 		if (document.activeElement === document.body) main.focus({ preventScroll: true });
 	});
 
+	const apple = browser && /Mac|iP/.test(navigator.platform);
 	const keys: [string[], string][] = [
 		[['J'], 'Next item'],
 		[['K'], 'Previous item'],
 		[['Enter'], 'Write a comment'],
-		[[browser && /Mac|iP/.test(navigator.platform) ? '⌘ Enter' : 'Ctrl Enter'], 'Submit note or comment'],
+		[[apple ? '⌘ Enter' : 'Ctrl Enter'], 'Submit note or comment'],
 		[['1', '2', '3'], 'Set status: open, in progress, done'],
 		[['N'], 'New note'],
 		[['/'], 'Search'],
@@ -97,6 +99,11 @@
 						<DropdownMenu.Item class="menu-item keyboard" onSelect={() => (helping = true)}>
 							Keyboard shortcuts
 						</DropdownMenu.Item>
+						{#if feedback.enabled}
+							<DropdownMenu.Item class="menu-item" onSelect={writeFeedback}>
+								Note about Errata
+							</DropdownMenu.Item>
+						{/if}
 						<DropdownMenu.Item class="menu-item" onSelect={signOut}>Sign out</DropdownMenu.Item>
 					</DropdownMenu.Content>
 				</DropdownMenu.Portal>
@@ -115,6 +122,12 @@
 				<dd>{action}</dd>
 			</div>
 		{/each}
+		{#if feedback.enabled}
+			<div>
+				<dt><kbd>{apple ? '⌥' : 'Alt'} Shift F</kbd></dt>
+				<dd>Note about Errata</dd>
+			</div>
+		{/if}
 	</dl>
 </Modal>
 

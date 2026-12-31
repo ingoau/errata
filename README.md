@@ -29,6 +29,10 @@ Create a project in the dashboard, then give this prompt to a coding agent:
 
 Or follow [docs/web.md](docs/web.md) or [docs/android.md](docs/android.md) yourself. Then click **Add device** in the project and paste the connection code in the app.
 
+## Add Errata to Errata
+
+To keep notes about the dashboard itself, turn on **Enable Errata in this browser** under **Settings → Developer settings**. Choose **Note about Errata** in the account menu or press **Alt+Shift+F** (**Option+Shift+F** on Mac). The first time, paste an **Add device** code from the project where you want those notes to land.
+
 ## Attach files
 
 Pick files in the form or offer them from app code. Each file starts private to the person who submits it. **Share with project** lets everyone who can read the note see that file. You can change sharing later. MCP agents have the same access as the person who authorised them.

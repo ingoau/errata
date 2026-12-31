@@ -7,6 +7,7 @@
 	import CopyText from '#lib/components/CopyText.svelte';
 	import Modal from '#lib/components/Modal.svelte';
 	import Time from '#lib/components/Time.svelte';
+	import { feedback, setFeedback, writeFeedback } from '#lib/feedback.svelte.ts';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
@@ -167,6 +168,29 @@
 			</ul>
 		{:else}
 			<p class="muted">Create a token for scripts that use the REST API.</p>
+		{/if}
+	</section>
+
+	<section class="section">
+		<h2>Developer settings</h2>
+		<label class="row">
+			<input
+				type="checkbox"
+				checked={feedback.enabled}
+				onchange={({ currentTarget }) => setFeedback(currentTarget.checked)}
+			/>
+			Enable Errata in this browser
+		</label>
+		<p class="muted">
+			Send bugs and ideas about the dashboard to a project of your choice. Use its
+			<strong>Add device</strong> code the first time you write a note.
+		</p>
+		{#if feedback.problem}<p class="error" role="alert">{feedback.problem}</p>{/if}
+		{#if feedback.enabled}
+			<div class="row">
+				<button class="button" onclick={writeFeedback}>Note about Errata</button>
+				<span class="muted small">Alt+Shift+F (Option+Shift+F on Mac)</span>
+			</div>
 		{/if}
 	</section>
 </div>

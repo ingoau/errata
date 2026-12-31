@@ -34,7 +34,7 @@ jobs:
           name: screenshots
           path: e2e/screenshots
           retention-days: 7
-      - run: docker build --tag errata server
+      - run: docker build --tag errata --file server/Dockerfile .
       # The other tests run next to node_modules, which hides packages missing from the image.
       - name: Check that MCP asks for a token in the image
         run: |

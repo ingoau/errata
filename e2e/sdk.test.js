@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
+import server from '../server/package.json' with { type: 'json' };
 import {
 	api,
 	claim,
@@ -104,6 +105,42 @@ const queued = (page) =>
 				};
 			})
 	);
+
+test('the dashboard can send a note about itself to a chosen project', async () => {
+	const dialog = owner.locator('errata-dialog');
+	const toggle = owner.getByRole('checkbox', { name: 'Enable Errata in this browser' });
+	await owner.goto(errata.url + '/settings');
+	assert.equal(await toggle.isChecked(), false);
+	await owner.keyboard.press('Alt+Shift+KeyF');
+	assert.equal(await dialog.count(), 0);
+	await toggle.check();
+	await owner.getByRole('button', { name: 'Note about Errata' }).click();
+	await dialog.getByLabel('Connection code').fill(code);
+	await dialog.getByRole('button', { name: 'Connect', exact: true }).click();
+	await dialog.getByText('Goes to Tea timer as Laptop.').waitFor();
+	await close(dialog);
+
+	await owner.goto(errata.url + '/notes?search=private#fragment');
+	await owner.getByRole('button', { name: 'Your account' }).click();
+	await owner.getByRole('menuitem', { name: 'Note about Errata' }).click();
+	await dialog.getByLabel('Note', { exact: true }).fill('A note about the dashboard');
+	await dialog.getByRole('button', { name: 'Send note' }).click();
+	await dialog.waitFor({ state: 'detached' });
+	const { note } = await arrived('A note about the dashboard');
+	assert.equal(note.projectId, JSON.parse(connections.get(code)).target.projectId);
+	assert.equal(note.context.screen, '/notes');
+	assert.equal(note.context.appVersion, server.version);
+	assert.deepEqual(note.attachments, []);
+
+	await owner.goto(errata.url + '/settings');
+	assert.equal(await toggle.isChecked(), true);
+	await owner.keyboard.press('Alt+Shift+KeyF');
+	await close(dialog);
+	await toggle.uncheck();
+	await owner.getByRole('button', { name: 'Note about Errata' }).waitFor({ state: 'detached' });
+	await owner.keyboard.press('Alt+Shift+KeyF');
+	assert.equal(await dialog.count(), 0);
+});
 
 test('a note written while the server is away is sent after a reload', async () => {
 	const person = await visitor();
