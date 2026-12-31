@@ -27,7 +27,9 @@ jobs:
           flavor: latest=${{ !contains(github.ref_name, '-') }}
       - uses: docker/build-push-action@v7
         with:
-          context: server
+          context: .
+          file: server/Dockerfile
+          build-args: VITE_GIT_COMMIT=${{ github.sha }}
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}

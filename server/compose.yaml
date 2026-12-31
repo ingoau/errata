@@ -2,7 +2,9 @@ name: errata
 
 services:
   errata:
-    build: .
+    build:
+      context: ..
+      dockerfile: server/Dockerfile
     restart: unless-stopped
     ports:
       - "${ERRATA_PORT:-3000}:3000"

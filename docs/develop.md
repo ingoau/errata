@@ -21,6 +21,8 @@ npm run dev -- --port 5173           # prints the owner setup link
 
 To run the example web app, run `npx vite examples/web --port 5174` from the repository root.
 
+The dashboard uses the same built web SDK as the example. After editing `sdk/web/`, run `npm run build` at the repository root to update `dist/`. To build the server image directly, run `docker build -f server/Dockerfile .` from the root. Release builds pass `VITE_GIT_COMMIT` as a build argument so dashboard notes include the commit.
+
 ## Run tests
 
 ```sh
