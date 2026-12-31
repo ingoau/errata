@@ -35,10 +35,30 @@
 	let code = $state('');
 
 	let kind = $state('bug');
+	let showShortcuts = $state(false);
 	let body = $state(store.readDraft());
 	let files = $state<QueuedFile[]>([]);
 	let dragging = $state(false);
 	let closing = $state(false);
+
+	function updateShortcuts(event: KeyboardEvent) {
+		showShortcuts = view === 'write' && event.altKey && event.shiftKey && !event.ctrlKey && !event.metaKey;
+	}
+
+	function switchKind(event: KeyboardEvent) {
+		updateShortcuts(event);
+		if (!showShortcuts || closing || event.isComposing || event.defaultPrevented) return;
+		if (event.target !== document.body && !event.composedPath().includes(dialog)) return;
+
+		const index = event.code === 'KeyF'
+			? (kinds.findIndex(([value]) => value === kind) + 1) % kinds.length
+			: kinds.findIndex((_, i) => event.code === `Digit${i + 1}`);
+		if (index === -1) return;
+
+		event.preventDefault();
+		event.stopPropagation();
+		if (!event.repeat) kind = kinds[index][0];
+	}
 
 	onMount(() => {
 		dialog.showModal();
@@ -232,6 +252,14 @@
 	}
 </script>
 
+<!-- Focus can fall back to the body when a focused attachment is removed.
+     Capture also sees keys inside the dialog before the SDK stops them bubbling to the app. -->
+<svelte:window
+	onkeydowncapture={switchKind}
+	onkeyupcapture={updateShortcuts}
+	onblur={() => (showShortcuts = false)}
+/>
+
 <dialog
 	bind:this={dialog}
 	class={{ dragging, closing }}
@@ -302,8 +330,11 @@
 			onpaste={(event) => event.clipboardData?.files.length && addFiles(event.clipboardData.files)}
 		>
 			<div class="kinds" role="radiogroup" aria-label="Kind">
-				{#each kinds as [value, label] (value)}
-					<label><input type="radio" name="kind" {value} bind:group={kind} /><span>{label}</span></label>
+				{#each kinds as [value, label], i (value)}
+					<label>
+						<input type="radio" name="kind" {value} bind:group={kind} aria-keyshortcuts={`Alt+Shift+${i + 1}`} />
+						<span>{label}{#if showShortcuts}<kbd aria-hidden="true">{i + 1}</kbd>{/if}</span>
+					</label>
 				{/each}
 			</div>
 			<!-- svelte-ignore a11y_autofocus (this is a modal dialog) -->
@@ -707,11 +738,20 @@
 	}
 
 	.kinds span {
-		display: grid;
-		place-items: center;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		gap: 0.375rem;
 		min-height: 2.375rem;
 		border-radius: 7px;
 		color: var(--graphite);
+	}
+
+	.kinds kbd {
+		border: 1px solid currentColor;
+		border-radius: 4px;
+		padding: 0 0.25rem;
+		font: 500 0.75rem/1.3 system-ui, sans-serif;
 	}
 
 	.kinds input:checked + span {

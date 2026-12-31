@@ -60,6 +60,10 @@ export function startErrata() {
 
 Call `startErrata()` once in the browser to set up the shortcut and resume pending uploads.
 
+While writing a note, press Alt+Shift+F again to cycle through Bug, Idea and Other.
+Hold Alt+Shift to see the number shortcuts, then press 1 for Bug, 2 for Idea or 3 for Other.
+On a Mac, use Option instead of Alt. The cursor stays in the note.
+
 Add a toggle in developer settings, plus a button for phones without a keyboard:
 
 ```jsx
