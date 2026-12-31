@@ -71,7 +71,7 @@ git pull && docker compose up -d --build
 
 ## Prebuilt image
 
-Every git tag publishes `ghcr.io/ingoau/errata` with the same tag, for x86-64. To use it instead of building your own, replace `build: .` in `compose.yaml`:
+Every git tag publishes `ghcr.io/ingoau/errata` with the same tag, for x86-64. To use it instead of building your own, replace the entire `build` block in `compose.yaml`, including `context` and `dockerfile`, with this line at the same indentation as `build`.
 
 ```yaml
 image: ghcr.io/ingoau/errata:latest

@@ -177,13 +177,20 @@
 			<input
 				type="checkbox"
 				checked={feedback.enabled}
-				onchange={({ currentTarget }) => setFeedback(currentTarget.checked)}
+				onchange={async ({ currentTarget }) => {
+					await setFeedback(currentTarget.checked);
+					currentTarget.checked = feedback.enabled;
+				}}
 			/>
 			Enable Errata in this browser
 		</label>
 		<p class="muted">
 			Send bugs and ideas about the dashboard to a project of your choice. Use its
 			<strong>Add device</strong> code the first time you write a note.
+		</p>
+		<p class="muted small">
+			This browser keeps the connection, draft and pending notes after you sign out. Anyone
+			using the same browser profile can see them and send notes using your connection.
 		</p>
 		{#if feedback.problem}<p class="error" role="alert">{feedback.problem}</p>{/if}
 		{#if feedback.enabled}
