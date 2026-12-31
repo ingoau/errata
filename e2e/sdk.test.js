@@ -177,6 +177,12 @@ test('keyboard shortcuts switch the note kind without disturbing the draft', asy
 	const note = dialog.getByRole('textbox', { name: 'Note' });
 	const selected = (name) => dialog.getByRole('radio', { name, checked: true }).waitFor({ state: 'attached' });
 	await page.keyboard.press('Alt+Shift+KeyF');
+	await note.waitFor();
+	await selected('Bug');
+	await note.blur();
+	await page.keyboard.press('Alt+Shift+KeyF');
+	await selected('Idea');
+	await page.keyboard.press('Alt+Shift+Digit1');
 	await note.fill('Keep my selection');
 	await note.evaluate((field) => field.setSelectionRange(5, 7));
 	await selected('Bug');

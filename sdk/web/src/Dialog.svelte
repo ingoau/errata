@@ -48,6 +48,7 @@
 	function switchKind(event: KeyboardEvent) {
 		updateShortcuts(event);
 		if (!showShortcuts || closing || event.isComposing || event.defaultPrevented) return;
+		if (event.target !== document.body && !event.composedPath().includes(dialog)) return;
 
 		const index = event.code === 'KeyF'
 			? (kinds.findIndex(([value]) => value === kind) + 1) % kinds.length
@@ -55,6 +56,7 @@
 		if (index === -1) return;
 
 		event.preventDefault();
+		event.stopPropagation();
 		if (!event.repeat) kind = kinds[index][0];
 	}
 
@@ -250,14 +252,18 @@
 	}
 </script>
 
-<svelte:window onblur={() => (showShortcuts = false)} />
+<!-- Focus can fall back to the body when a focused attachment is removed.
+     Capture also sees keys inside the dialog before the SDK stops them bubbling to the app. -->
+<svelte:window
+	onkeydowncapture={switchKind}
+	onkeyupcapture={updateShortcuts}
+	onblur={() => (showShortcuts = false)}
+/>
 
 <dialog
 	bind:this={dialog}
 	class={{ dragging, closing }}
 	aria-labelledby="title"
-	onkeydown={switchKind}
-	onkeyup={updateShortcuts}
 	onclose={onclosed}
 	oncancel={(event) => {
 		// Closing the file picker without choosing anything is also a cancel event.
