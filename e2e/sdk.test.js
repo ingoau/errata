@@ -74,7 +74,6 @@ async function write({ page, dialog }, text, file) {
 	await dialog.getByRole('button', { name: 'Send note' }).click();
 }
 
-/** Pressing the shortcut again does nothing until the form is gone. */
 async function close(dialog) {
 	await dialog.getByRole('button', { name: 'Close' }).last().click();
 	await dialog.waitFor({ state: 'detached' });
@@ -171,6 +170,41 @@ test('the dashboard can send a note about itself to a chosen project', async () 
 	await owner.getByRole('button', { name: 'Note about Errata' }).waitFor({ state: 'detached' });
 	await owner.keyboard.press('Alt+Shift+KeyF');
 	assert.equal(await dialog.count(), 0);
+});
+
+test('keyboard shortcuts switch the note kind without disturbing the draft', async () => {
+	const { page, context, dialog } = await visitor();
+	const note = dialog.getByRole('textbox', { name: 'Note' });
+	const selected = (name) => dialog.getByRole('radio', { name, checked: true }).waitFor({ state: 'attached' });
+	await page.keyboard.press('Alt+Shift+KeyF');
+	await note.fill('Keep my selection');
+	await note.evaluate((field) => field.setSelectionRange(5, 7));
+	await selected('Bug');
+
+	const hints = dialog.locator('.kinds kbd');
+	assert.equal(await hints.count(), 0);
+	await page.keyboard.down('Alt');
+	await page.keyboard.down('Shift');
+	assert.deepEqual(await hints.allTextContents(), ['1', '2', '3']);
+	await page.keyboard.down('KeyF');
+	await page.keyboard.down('KeyF'); // Auto-repeat must not cycle twice.
+	await page.keyboard.up('KeyF');
+	await selected('Idea');
+	for (const [key, kind] of [
+		['KeyF', 'Other'], ['KeyF', 'Bug'], ['Digit3', 'Other'], ['Digit1', 'Bug'], ['Digit2', 'Idea']
+	]) {
+		await page.keyboard.press(key);
+		await selected(kind);
+	}
+	await page.keyboard.up('Shift');
+	assert.equal(await hints.count(), 0);
+	await page.keyboard.up('Alt');
+	await page.keyboard.type('this');
+	assert.equal(await note.inputValue(), 'Keep this selection');
+	await page.keyboard.press('Control+Enter');
+	const { note: sent } = await arrived('Keep this selection');
+	assert.equal(sent.kind, 'idea');
+	await context.close();
 });
 
 test('a note written while the server is away is sent after a reload', async () => {
